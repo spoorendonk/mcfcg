@@ -233,18 +233,25 @@ brew install cmake ninja uv coreutils     # coreutils provides `nproc`
 uv sync                                   # pinned clang-format/clang-tidy wheels
 ```
 
+Stock macOS has no `nproc`, and the build and test commands call it. Any
+`nproc` on PATH works. The Mac mini gate ran with a two-line shim that prints
+`sysctl -n hw.ncpu`, not with coreutils.
+
 zlib comes from the SDK. HiGHS' interior-point solver uses Apple's Accelerate
 framework as its BLAS, so you do not install OpenBLAS. To check that the solver
 really is HiPO, run `mcfcg_cli … --verbose-solver`: every solve should log
-`Running HiPO`. `ccache` (`brew install ccache`) is optional, and it speeds up
-the pre-push build. Behaviour that differs from Linux:
+`Running HiPO`. `ccache` (`brew install ccache`) is optional. pre-push builds in
+a fresh worktree, so ccache only speeds that build up when a user-level ccache
+`base_dir` is set. Behaviour that differs from Linux:
 
 - **No GPU.** cuOpt needs CUDA, so leave `MCFCG_USE_CUOPT` off; it is off by
   default. `--solver cuopt` then exits with `cuOpt not available`.
 - **`Python.Scripts` reports four skips.** Two `timeout_memory_test` classes (the
   harness-timeout RSS test and `PgidMembersTest`) need Linux `/proc`, which
-  the benchmark harness scans for process groups, so benchmarks are
-  Linux-only. The two committed-round checks in
+  the benchmark harness scans for process groups.
+- **The benchmark scripts are Linux-only.** They run every solve under
+  `/usr/bin/time -f %M`. That needs GNU time, but on macOS the file is BSD
+  `time`, which rejects `-f`, so every benchmark cell fails. The two committed-round checks in
   `analyze_bounded_pricing_ablation_test` skip in every fresh clone, Linux
   included, because the raw ablation logs are gitignored.
 - **`hooks.localCiCpus` has no effect.** It pins CPUs with `taskset`, which
