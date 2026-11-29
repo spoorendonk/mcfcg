@@ -224,8 +224,9 @@ cmake --build build -j$(nproc)
 
 ### macOS
 
-The Mac build works with HiGHS alone, and the full gate passes on it, Python
-and CLI tests included (Apple clang 21, arm64). You need:
+The Mac build works with HiGHS alone. From a fresh clone, the `## Build & Test`
+blocks in CLAUDE.md pass on it, Python and CLI tests included (Apple clang 21,
+arm64). You need:
 
 ```bash
 xcode-select --install                    # Apple clang, the SDK (zlib), python3
@@ -248,12 +249,12 @@ a fresh worktree, so ccache only speeds that build up when a user-level ccache
   default. `--solver cuopt` then exits with `cuOpt not available`.
 - **`Python.Scripts` reports four skips.** Two `timeout_memory_test` classes (the
   harness-timeout RSS test and `PgidMembersTest`) need Linux `/proc`, which
-  the benchmark harness scans for process groups.
+  the benchmark harness scans for process groups. The two committed-round
+  checks in `analyze_bounded_pricing_ablation_test` skip in every fresh clone,
+  Linux included, because the raw ablation logs are gitignored.
 - **The benchmark scripts are Linux-only.** They run every solve under
   `/usr/bin/time -f %M`. That needs GNU time, but on macOS the file is BSD
-  `time`, which rejects `-f`, so every benchmark cell fails. The two committed-round checks in
-  `analyze_bounded_pricing_ablation_test` skip in every fresh clone, Linux
-  included, because the raw ablation logs are gitignored.
+  `time`, which rejects `-f`, so every benchmark cell fails.
 - **`hooks.localCiCpus` has no effect.** It pins CPUs with `taskset`, which
   macOS lacks. pre-push says so and runs the local CI on every CPU.
 
