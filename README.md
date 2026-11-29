@@ -222,6 +222,34 @@ cmake -B build -DCMAKE_INSTALL_MESSAGE=LAZY
 cmake --build build -j$(nproc)
 ```
 
+### macOS
+
+The Mac build works with HiGHS alone, and the full gate passes on it, Python
+and CLI tests included (Apple clang 21, arm64). You need:
+
+```bash
+xcode-select --install                    # Apple clang, the SDK (zlib), python3
+brew install cmake ninja uv coreutils     # coreutils provides `nproc`
+uv sync                                   # pinned clang-format/clang-tidy wheels
+```
+
+zlib comes from the SDK. HiGHS' interior-point solver uses Apple's Accelerate
+framework as its BLAS, so you do not install OpenBLAS. To check that the solver
+really is HiPO, run `mcfcg_cli … --verbose-solver`: every solve should log
+`Running HiPO`. `ccache` (`brew install ccache`) is optional, and it speeds up
+the pre-push build. Behaviour that differs from Linux:
+
+- **No GPU.** cuOpt needs CUDA, so leave `MCFCG_USE_CUOPT` off; it is off by
+  default. `--solver cuopt` then exits with `cuOpt not available`.
+- **`Python.Scripts` reports four skips.** Two `timeout_memory_test` classes (the
+  harness-timeout RSS test and `PgidMembersTest`) need Linux `/proc`, which
+  the benchmark harness scans for process groups, so benchmarks are
+  Linux-only. The two committed-round checks in
+  `analyze_bounded_pricing_ablation_test` skip in every fresh clone, Linux
+  included, because the raw ablation logs are gitignored.
+- **`hooks.localCiCpus` has no effect.** It pins CPUs with `taskset`, which
+  macOS lacks. pre-push says so and runs the local CI on every CPU.
+
 ### Optional
 
 | Flag | Default | Effect |

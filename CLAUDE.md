@@ -31,6 +31,8 @@ GTEST_BRIEF=1 ctest --test-dir build --output-on-failure --progress -j$(nproc)
 
 `pre-push` runs these three blocks as the local CI (`## Tooling and Gates`), so keep them executable as written. The lint gate is part of the `test` block's ctest: `clang_format` and one `clang_tidy:<path>` test per translation unit, labelled `lint` (`## clang-tidy`). `ctest --test-dir build -L lint -j4` runs it alone, `-LE lint` skips it while iterating. `-G Ninja` is not cosmetic: pre-push reads the ninja dependency log to tidy only what a push changed. `-DMCFCG_REQUIRE_LINT=ON` makes a missing or wrongly versioned clang tool fail the configure, so a push cannot land unlinted (`## clang-tidy`). The `lint-every` block re-tidies every unit when the clang-tidy pin moves, since a new version can fire on code the push does not touch.
 
+**On macOS** the blocks need Homebrew's `cmake`, `ninja`, `uv` and `coreutils` (for `nproc`), plus the Xcode Command Line Tools; the README's `### macOS` lists them, and the tests that skip there and why.
+
 **The lint tools are pinned wheels:** run `uv sync` once per checkout (a linked worktree too) to put clang-format and clang-tidy 22.1.8 in `.venv/bin`, where the hooks and `cmake/Lint.cmake` look before PATH.
 
 Single test by name:
@@ -148,7 +150,7 @@ Git hooks live in `.githooks/` and are tracked; they came from [wcp](https://git
 
 Formatting-only commits are listed in `.git-blame-ignore-revs`; run `git config blame.ignoreRevsFile .git-blame-ignore-revs` to have `git blame` skip them.
 
-On a shared machine, pin the local CI to the job budget: `git config hooks.localCiCpus 0-3` makes the blocks' `-j$(nproc)` see four CPUs; run the push itself under the machine lock (`xk lock -- git push …`).
+On a shared machine, pin the local CI to the job budget: `git config hooks.localCiCpus 0-3` makes the blocks' `-j$(nproc)` see four CPUs (Linux only: it uses `taskset`, so on macOS it warns and has no effect); run the push itself under the machine lock (`xk lock -- git push …`).
 
 `.claude/` is gitignored, owned by this repo, and not part of the published artifact — edit it in place; it holds only permission rules and a statusline, both written by `wcp init`. A new Claude Code hook must read its file path and command from the hook JSON **on stdin**, never `$CLAUDE_FILE_PATH` (unset by Claude Code — a hook reading it no-ops silently rather than failing).
 
