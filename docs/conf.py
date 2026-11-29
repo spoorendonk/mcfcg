@@ -10,6 +10,7 @@ The ctest test docs_build runs the same build, `-W` included, with the Python
 
 import html
 import re
+import struct
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -67,8 +68,11 @@ html_theme = "furo"
 html_title = f"mcfcg {release}"
 html_baseurl = "https://spoorendonk.dk/mcfcg/"
 
-# The site's identity: an accent colour; each repository of the group has its
-# own (cptp teal, mip-concurrent orange).
+# The site's identity: an accent colour, each repository of the group having
+# its own (cptp teal, mip-concurrent orange), and a logo and favicon cut from
+# the landing page's figure. figures/make_planar.py draws the figure and the
+# logos in these colours, and the favicon in FAVICON_ACCENT, an indigo between
+# them; change them there too.
 ACCENT_LIGHT = "#4338ca"
 ACCENT_DARK = "#818cf8"
 html_theme_options = {
@@ -80,7 +84,17 @@ html_theme_options = {
         "color-brand-primary": ACCENT_DARK,
         "color-brand-content": ACCENT_DARK,
     },
+    "light_logo": "logo-light.svg",
+    "dark_logo": "logo-dark.svg",
 }
+# The logos and the link-preview card are named one by one, so that _static
+# gets no copy of the script.
+html_static_path = [
+    "figures/logo-light.svg",
+    "figures/logo-dark.svg",
+    "figures/planar-card.png",
+]
+html_favicon = "figures/favicon.svg"
 
 # The site in a sentence: the landing page's description in link previews and
 # search results, and llms.txt's summary. The page's own first paragraph,
@@ -93,11 +107,24 @@ SUMMARY = (
 )
 
 # Open Graph tags, so that a link to the site shows a card on LinkedIn and
-# elsewhere.
+# elsewhere. The image is a PNG, as they render no SVG; figures/make_planar.py
+# draws it, and its size is read from its PNG header.
+CARD = ROOT / "docs" / "figures" / "planar-card.png"
+CARD_WIDTH, CARD_HEIGHT = struct.unpack(">II", CARD.read_bytes()[16:24])
 ogp_site_url = html_baseurl
 ogp_site_name = "mcfcg"
-# No generated social cards: they need matplotlib.
+ogp_image = "_static/planar-card.png"
+ogp_image_alt = (
+    "A planar network of 150 nodes with an optimal multicommodity flow: thicker "
+    "edges carry more, and the saturated ones are in full colour."
+)
+# The card is the committed PNG; no generated social cards (they need matplotlib).
 ogp_social_cards = {"enable": False}
+ogp_custom_meta_tags = (
+    f'<meta property="og:image:width" content="{CARD_WIDTH}" />',
+    f'<meta property="og:image:height" content="{CARD_HEIGHT}" />',
+    '<meta name="twitter:card" content="summary_large_image" />',
+)
 
 
 def _describe_landing_page(

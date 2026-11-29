@@ -13,6 +13,8 @@ The implementation accompanying: S. Spoorendonk and B. Petersen,
 [Tree-based formulation for the multi-commodity flow problem](https://arxiv.org/abs/2509.24656),
 arXiv:2509.24656, 2026 (v3, 25 Aug 2026).
 
+<!-- docs/index.md puts the docs site's figure here. -->
+
 ## Problem and formulations
 
 Given a directed graph $G=(V,A)$ with arc costs $c_a$ and capacities

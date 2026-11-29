@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img">
+<title>mcfcg</title>
+<path d="M9.8,80.6 L61.8,114.8" stroke="#4338ca" stroke-width="2.46" stroke-opacity="0.4" stroke-linecap="round"/>
+<path d="M9.8,80.6 L41.9,13.2" stroke="#4338ca" stroke-width="2.46" stroke-opacity="0.4" stroke-linecap="round"/>
+<path d="M118.2,114.8 L104.9,49.6" stroke="#4338ca" stroke-width="2.46" stroke-opacity="0.4" stroke-linecap="round"/>
+<path d="M118.2,114.8 L61.8,114.8" stroke="#4338ca" stroke-width="2.46" stroke-opacity="0.4" stroke-linecap="round"/>
+<path d="M104.9,49.6 L41.9,13.2" stroke="#4338ca" stroke-width="2.46" stroke-opacity="0.4" stroke-linecap="round"/>
+<path d="M9.8,80.6 L62.9,72.8" stroke="#4338ca" stroke-width="9.85" stroke-linecap="round"/>
+<path d="M118.2,114.8 L62.9,72.8" stroke="#4338ca" stroke-width="4.92" stroke-linecap="round"/>
+<path d="M104.9,49.6 L62.9,72.8" stroke="#4338ca" stroke-width="4.92" stroke-linecap="round"/>
+<path d="M62.9,72.8 L61.8,114.8" stroke="#4338ca" stroke-width="9.85" stroke-linecap="round"/>
+<path d="M62.9,72.8 L41.9,13.2" stroke="#4338ca" stroke-width="4.92" stroke-linecap="round"/>
+<circle cx="9.8" cy="80.6" r="7.4" fill="#4338ca"/>
+<circle cx="118.2" cy="114.8" r="7.4" fill="#4338ca"/>
+<circle cx="104.9" cy="49.6" r="7.4" fill="#4338ca"/>
+<circle cx="62.9" cy="72.8" r="9.8" fill="#4338ca"/>
+<circle cx="61.8" cy="114.8" r="7.4" fill="#4338ca"/>
+<circle cx="41.9" cy="13.2" r="7.4" fill="#4338ca"/>
+</svg>
