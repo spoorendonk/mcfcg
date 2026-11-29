@@ -1,0 +1,53 @@
+# Builds the Sphinx site (docs/) and deploys it to GitHub Pages, served at
+# https://spoorendonk.dk/mcfcg/. It runs by hand or on a release tag. It only
+# builds and deploys the site, never runs tests, and never runs on a branch
+# push or a pull request: the local gate is the CI (shared rule 18's Pages
+# exception). A push trigger on main waits for spoorendonk/wcp#1231.
+#
+# Pages' source must be GitHub Actions, and its `github-pages` environment
+# needs a deployment rule for `v*` tags beside main (as cptp's has): by
+# default only the default branch may deploy, so a tag's deploy job fails the
+# environment's protection rules.
+name: docs
+
+on:
+  workflow_dispatch:
+  push:
+    # Release tags, the ones docs/conf.py names the version from.
+    tags: ["v[0-9]*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      # The full history, tags included: docs/conf.py names the version from
+      # `git describe` over those release tags.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v10.4.0
+      - name: Build the site
+        run: uv run --only-group docs sphinx-build -W -b html docs build/docs/html
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/docs/html
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

@@ -1,0 +1,237 @@
+#!/usr/bin/env python3
+"""End-to-end tests of the two command-line tools, mcfcg_cli and mcfcg_clean.
+
+The CMake tests CLI.Help* and friends cover argument parsing; these run the
+built binaries on real instances and read what they print: the stdout CSV a
+solve emits, the --stats-only CSV, the --write-mps file, and mcfcg_clean's
+output, which must solve. The objectives are compared against the committed
+reference values (data/*/optimal.csv) or a hand-solved instance.
+
+ctest runs this file as CLI.EndToEnd, naming the binaries in MCFCG_CLI and
+MCFCG_CLEAN and the LP backends compiled in (comma-separated) in
+MCFCG_CLI_SOLVERS; every backend there gets the same solve checks, so a
+cuOpt build runs them on the GPU. Without MCFCG_CLI the tests skip, which is
+what Python.Scripts' discovery of this file sees; CLI.EndToEnd fails on a
+skip.
+
+Run:  MCFCG_CLI=build/mcfcg_cli MCFCG_CLEAN=build/mcfcg_clean \\
+      python3 -m unittest discover -s test/python -p cli_test.py
+"""
+
+import csv
+import gzip
+import io
+import os
+import re
+import subprocess
+import tempfile
+import unittest
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+CLI = os.environ.get("MCFCG_CLI", "")
+CLEAN = os.environ.get("MCFCG_CLEAN", "")
+SOLVERS = [s for s in os.environ.get("MCFCG_CLI_SOLVERS", "highs").split(",") if s]
+
+GRID1 = os.path.join(REPO, "data", "commalab", "grid", "grid1")
+WINNIPEG = os.path.join(REPO, "data", "transportation", "Winnipeg_net.tntp.gz")
+
+# The solve CSV's columns, in order: a parser downstream reads them by name.
+SOLVE_COLUMNS = ["instance", "formulation", "iterations", "columns", "objective",
+                 "lower_bound", "optimal", "time", "time_lp", "time_pricing",
+                 "time_separation"]
+
+# Relative objective tolerance against a reference. The barrier backends stop
+# at a 1e-4 tolerance; the committed grid1 cells land within 1e-6 of the
+# optimum on every backend (MOSEK path, the widest, at 6.4e-7).
+REL_TOL = 1e-5
+# A certified run's UB-LB gap: RELATIVE_FEAS_TOL, the gap at which CG stops.
+# The LB carries a rounding margin, so on a small objective the gap is wider
+# than REL_TOL (5e-4 on the objective-15 instance below).
+GAP_TOL = 1e-4
+
+# Four vertices; vertex 4 has no arcs, so commodity 1->4 is unreachable.
+# Arc 2->3 (capacity 3) binds: of commodity 1->3's 4 units, 2 go 1->2->3 at
+# cost 2 and 2 go direct at cost 5, and commodity 2->3's unit takes 2->3 at
+# cost 1, for 2*2 + 2*5 + 1 = 15. Arc 1->3 is uncapacitated (-1).
+DISCONNECTED = """\
+4
+3
+3
+1 2 1 10
+2 3 1 3
+1 3 5 -1
+1 3 4
+1 4 2
+2 3 1
+"""
+DISCONNECTED_CLEAN_OPTIMUM = 15.0
+
+
+def reference(family_dir, instance):
+    with open(os.path.join(REPO, "data", family_dir, "optimal.csv"), newline="") as f:
+        return {row["instance"]: float(row["optimal"]) for row in csv.DictReader(f)}[instance]
+
+
+def run(binary, *args):
+    return subprocess.run([binary, *args], capture_output=True, text=True, timeout=120,
+                          check=False)
+
+
+def one_row(stdout):
+    """The single data row of a one-row CSV on stdout, by column name."""
+    rows = list(csv.DictReader(io.StringIO(stdout)))
+    if len(rows) != 1:
+        raise AssertionError(f"expected one CSV row, got {len(rows)}:\n{stdout}")
+    return rows[0]
+
+
+@unittest.skipUnless(CLI and CLEAN, "MCFCG_CLI and MCFCG_CLEAN name the built binaries")
+class CliTestCase(unittest.TestCase):
+    def solve(self, instance, *args):
+        """Solve with mcfcg_cli, assert success, and return the CSV row."""
+        proc = run(CLI, instance, "--threads", "1", *args)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout.splitlines()[0].split(","), SOLVE_COLUMNS)
+        return one_row(proc.stdout), proc.stderr
+
+    def assert_optimal(self, row, expected):
+        self.assertEqual(row["optimal"], "1")
+        objective = float(row["objective"])
+        self.assertLess(abs(objective - expected) / max(1.0, abs(expected)), REL_TOL,
+                        f"objective {objective} vs reference {expected}")
+        # A certified run's bound is valid and within the stopping gap.
+        lower_bound = float(row["lower_bound"])
+        self.assertLessEqual(lower_bound, objective)
+        self.assertLess((objective - lower_bound) / max(1.0, abs(objective)), GAP_TOL)
+
+
+class SolveTest(CliTestCase):
+    def test_grid1_reaches_the_reference_optimum_on_every_backend(self):
+        expected = reference(os.path.join("commalab", "grid"), "grid1")
+        for solver in SOLVERS:
+            for formulation in ("path", "tree"):
+                with self.subTest(solver=solver, formulation=formulation):
+                    row, stderr = self.solve(GRID1, "--solver", solver,
+                                             "--formulation", formulation)
+                    self.assertEqual(row["instance"], GRID1)
+                    self.assertEqual(row["formulation"], formulation)
+                    self.assert_optimal(row, expected)
+                    self.assertIn(f"Solver: {solver}", stderr)
+                    self.assertIn("[lp-config]", stderr)
+
+    def test_pricer_heavy_and_bounded_pricing_reach_the_same_optimum(self):
+        expected = reference(os.path.join("commalab", "grid"), "grid1")
+        row, stderr = self.solve(GRID1, "--formulation", "tree",
+                                 "--strategy", "pricer-heavy", "--bounded-pricing")
+        self.assert_optimal(row, expected)
+        self.assertIn("[bounded-pricing] enabled=1", stderr)
+
+    def test_iteration_cap_stops_uncertified(self):
+        row, _ = self.solve(GRID1, "--max-iters", "1")
+        self.assertEqual(row["iterations"], "1")
+        self.assertEqual(row["optimal"], "0")
+
+
+class StatsAndMpsTest(CliTestCase):
+    def stats(self, instance, *args):
+        proc = run(CLI, instance, "--stats-only", *args)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        return one_row(proc.stdout), proc.stderr
+
+    def test_stats_only_reports_the_instance_without_solving(self):
+        for formulation in ("path", "tree"):
+            with self.subTest(formulation=formulation):
+                row, stderr = self.stats(GRID1, "--formulation", formulation)
+                # grid1's header: 25 vertices, 80 arcs, 50 commodities.
+                self.assertEqual((row["vertices"], row["arcs"], row["commodities"]),
+                                 ("25", "80", "50"))
+                self.assertEqual(row["formulation"], formulation)
+                # Fewer structural rows (50 commodities, or the sources) than
+                # capacitated arcs: one slack per structural row.
+                self.assertEqual(row["slack_mode"], "CommodityRows")
+                self.assertNotIn("[bounded-pricing]", stderr)
+
+    def test_tntp_net_path_finds_its_trips_file_and_coefficient(self):
+        row, stderr = self.stats(WINNIPEG)
+        trips = WINNIPEG.replace("_net.tntp.gz", "_trips.tntp.gz")
+        self.assertIn(f"trips={trips} coef=2000.0", stderr)
+        self.assertGreater(int(row["commodities"]), 0)
+
+    def test_write_mps_matches_the_stats_dimensions(self):
+        stats, _ = self.stats(GRID1)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "grid1.mps.gz")
+            proc = run(CLI, GRID1, "--write-mps", path)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(proc.stdout, "", "--write-mps must not solve")
+            with gzip.open(path, "rt") as f:
+                lines = f.read().splitlines()
+        self.assertEqual(lines[-1], "ENDATA")
+        sections = {name: lines.index(name) for name in ("ROWS", "COLUMNS", "RHS")}
+        rows = lines[sections["ROWS"] + 1:sections["COLUMNS"]]
+        self.assertEqual(rows[0].split(), ["N", "COST"])
+        self.assertEqual(len(rows) - 1, int(stats["source_lp_rows"]))
+        columns = {line.split()[0] for line in lines[sections["COLUMNS"] + 1:sections["RHS"]]}
+        self.assertEqual(len(columns), int(stats["source_lp_cols"]))
+
+
+class ErrorTest(CliTestCase):
+    def test_missing_instance_is_an_error_not_a_crash(self):
+        proc = run(CLI, os.path.join(REPO, "no-such-instance"))
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("error: Cannot open file", proc.stderr)
+        self.assertEqual(proc.stdout, "")
+
+    def test_unknown_formulation_is_an_error(self):
+        proc = run(CLI, GRID1, "--formulation", "arc")
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("Unknown formulation: arc", proc.stderr)
+
+    def test_backend_not_compiled_in_is_an_error(self):
+        for solver in sorted({"copt", "cuopt", "mosek"} - set(SOLVERS)):
+            with self.subTest(solver=solver):
+                proc = run(CLI, GRID1, "--solver", solver)
+                self.assertEqual(proc.returncode, 1)
+                self.assertIn("not available. Rebuild with", proc.stderr)
+
+
+class CleanTest(CliTestCase):
+    def test_clean_drops_unreachable_commodities_and_the_result_solves(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dirty = os.path.join(tmp, "dirty.txt")
+            cleaned = os.path.join(tmp, "out.txt")
+            with open(dirty, "w") as f:
+                f.write(DISCONNECTED)
+            proc = run(CLEAN, dirty, "--output", cleaned)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertIn("Removed 1 unreachable commodities, kept 2", proc.stderr)
+            for formulation in ("path", "tree"):
+                with self.subTest(formulation=formulation):
+                    row, _ = self.solve(cleaned, "--formulation", formulation)
+                    self.assert_optimal(row, DISCONNECTED_CLEAN_OPTIMUM)
+
+    def test_clean_defaults_its_output_beside_the_input(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dirty = os.path.join(tmp, "dirty.txt")
+            with open(dirty, "w") as f:
+                f.write(DISCONNECTED)
+            proc = run(CLEAN, dirty)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertTrue(os.path.isfile(os.path.join(tmp, "dirty_cleaned.txt")))
+
+
+class HelpTest(CliTestCase):
+    def test_every_option_in_help_is_in_the_readme_table(self):
+        proc = run(CLI, "--help")
+        self.assertEqual(proc.returncode, 0)
+        flags = set(re.findall(r"^\s+(?:-h, )?(--[a-z-]+)", proc.stdout, re.MULTILINE))
+        self.assertIn("--formulation", flags)
+        with open(os.path.join(REPO, "README.md")) as f:
+            readme = f.read()
+        table = readme[readme.index("## CLI usage"):readme.index("## Instance data")]
+        documented = set(re.findall(r"^\| `(?:-h`, `)?(--[a-z-]+)", table, re.MULTILINE))
+        self.assertEqual(flags, documented)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -335,6 +335,25 @@ if(Python3_Interpreter_FOUND)
     set_tests_properties(Python.Scripts PROPERTIES
         TIMEOUT 300
         FAIL_REGULAR_EXPRESSION "Ran 0 tests")
+    # The CLI tools end to end (test/python/cli_test.py): solves, --stats-only,
+    # --write-mps and mcfcg_clean, on every LP backend compiled in. Python.Scripts
+    # discovers the same file without the binaries and skips it; here a skip
+    # fails, so a broken environment cannot pass having run nothing.
+    set(_cli_solvers highs)
+    foreach(_backend COPT CUOPT MOSEK)
+        if(MCFCG_USE_${_backend})
+            string(TOLOWER ${_backend} _solver)
+            list(APPEND _cli_solvers ${_solver})
+        endif()
+    endforeach()
+    list(JOIN _cli_solvers "," _cli_solvers)
+    add_test(NAME CLI.EndToEnd
+        COMMAND ${Python3_EXECUTABLE} -m unittest discover
+                -s ${CMAKE_SOURCE_DIR}/test/python -p cli_test.py)
+    set_tests_properties(CLI.EndToEnd PROPERTIES
+        ENVIRONMENT "MCFCG_CLI=$<TARGET_FILE:mcfcg_cli>;MCFCG_CLEAN=$<TARGET_FILE:mcfcg_clean>;MCFCG_CLI_SOLVERS=${_cli_solvers}"
+        TIMEOUT 300
+        FAIL_REGULAR_EXPRESSION "Ran 0 tests;skipped")
 else()
     message(STATUS "Python3 interpreter not found — skipping Python.Scripts tests")
 endif()
@@ -351,3 +370,32 @@ gtest_discover_tests(mcfcg_integration_tests)
 
 # Lint gate: clang_format and clang_tidy:<path> ctest tests, plus tidy-fix.
 include(cmake/Lint.cmake)
+
+# The documentation site builds warning-free (docs_build, label `docs`): the
+# docs workflow's build, `-W` included, with `-E` re-reading every page so a
+# warning in one that did not change is not lost to Sphinx's cache. It needs a
+# Python with the `docs` dependency group, which `uv sync` puts in .venv (the
+# push gate puts this checkout's on PATH); without one, configure fails under
+# MCFCG_REQUIRE_LINT, as a missing lint tool does, and warns otherwise.
+find_program(MCFCG_DOCS_PYTHON NAMES python3 python
+    HINTS "${CMAKE_CURRENT_SOURCE_DIR}/.venv/bin" NAMES_PER_DIR NO_CACHE)
+if(MCFCG_DOCS_PYTHON)
+    execute_process(COMMAND "${MCFCG_DOCS_PYTHON}" -c
+        "import furo, myst_parser, sphinx, sphinx_llms_txt, sphinxext.opengraph"
+        RESULT_VARIABLE _docs_python_status OUTPUT_QUIET ERROR_QUIET)
+endif()
+if(MCFCG_DOCS_PYTHON AND _docs_python_status EQUAL 0)
+    add_test(NAME docs_build
+        COMMAND "${MCFCG_DOCS_PYTHON}" -m sphinx -W -E -q -b html
+            "${CMAKE_CURRENT_SOURCE_DIR}/docs" "${CMAKE_CURRENT_BINARY_DIR}/docs/html")
+    set_tests_properties(docs_build PROPERTIES LABELS docs TIMEOUT 120)
+else()
+    if(MCFCG_REQUIRE_LINT)
+        set(_docs_python_severity FATAL_ERROR)
+    else()
+        set(_docs_python_severity WARNING)
+    endif()
+    message(${_docs_python_severity} "No Python with the docs group found: docs_build is not "
+                    "registered, so the gate skips the Sphinx build of docs/. "
+                    "Install the group with: uv sync")
+endif()

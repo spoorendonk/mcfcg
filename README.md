@@ -1,7 +1,7 @@
 # mcfcg
 
 [![Weekly CI](https://github.com/spoorendonk/mcfcg/actions/workflows/ci.yml/badge.svg)](https://github.com/spoorendonk/mcfcg/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/spoorendonk/mcfcg/blob/main/LICENSE)
 ![C++23](https://img.shields.io/badge/C%2B%2B-23-blue.svg)
 [![arXiv](https://img.shields.io/badge/arXiv-2509.24656-b31b1b.svg)](https://arxiv.org/abs/2509.24656)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22058613.svg)](https://doi.org/10.5281/zenodo.22058613)
@@ -213,9 +213,10 @@ Debian/Ubuntu), which HiGHS' interior-point solver needs.  HiGHS itself ships
 as a FetchContent dependency — no external install needed.
 
 To push, also run `uv sync` once per checkout: it installs clang-format and
-clang-tidy **22.1.8** (pinned in `pyproject.toml`) into `.venv/bin`. The
-pre-push gate configures with `-DMCFCG_REQUIRE_LINT=ON` and fails on any other
-version, including a system clang-tidy on PATH.
+clang-tidy **22.1.8** (pinned in `pyproject.toml`) and the documentation
+site's Sphinx build into `.venv`. The pre-push gate configures with
+`-DMCFCG_REQUIRE_LINT=ON` and fails on any other clang version, including a
+system clang-tidy on PATH, and on a `.venv` without the docs build.
 
 ```bash
 cmake -B build -DCMAKE_INSTALL_MESSAGE=LAZY
@@ -271,7 +272,7 @@ a fresh worktree, so ccache only speeds that build up when a user-level ccache
 
 ### Git hooks
 
-Development hooks are tracked in [`.githooks/`](.githooks): `commit-msg`
+Development hooks are tracked in [`.githooks/`](https://github.com/spoorendonk/mcfcg/tree/main/.githooks): `commit-msg`
 (Conventional Commits), `pre-commit` (checks, without reformatting, that every
 tracked C++ file is clang-formatted) and `pre-push` (no merge commits on main,
 a review receipt for the pushed commit, then a clean build and the tests,
@@ -389,6 +390,15 @@ A single test:
 ./build/mcfcg_integration_tests --gtest_filter='GridCorrectness.Grid1'
 ```
 
+The documentation site, served at <https://spoorendonk.dk/mcfcg/>, is this
+README and the other READMEs in the repository, built by Sphinx from `docs/`.
+The test `docs_build` (`ctest --test-dir build -L docs`) builds it
+warning-free; to build it by hand:
+
+```bash
+uv run --only-group docs sphinx-build -W -b html docs build/docs/html
+```
+
 ## CLI usage
 
 ```bash
@@ -397,7 +407,7 @@ A single test:
 
 | Option | Default | Meaning |
 |--------|---------|---------|
-| `--formulation path|tree` | `path` | Decomposition to use |
+| `--formulation path\|tree` | `path` | Decomposition to use |
 | `--max-iters N`           | 10000 | CG iteration cap |
 | `--trips PATH`            | auto  | TNTP trips file (auto-detected from net path) |
 | `--coef N`                | auto  | TNTP demand coefficient (auto per city) |
@@ -405,11 +415,21 @@ A single test:
 | `--batch-size N`          | 0     | Sources priced per batch (`0` = all) |
 | `--solver NAME`           | highs | LP backend: `highs`, `cuopt`, `copt`, `mosek` |
 | `--copt-gpu-mode N`       | 2     | COPT barrier execution: `0` = CPU, `1`/`2` = GPU (default 2). Only affects `--solver copt`. |
+| `--write-mps PATH`        | —     | Write the compact source-based LP as MPS (gzipped if `PATH` ends in `.gz`) and exit without solving |
 | `--verbose-solver`        | off   | Enable the LP backend's own log output |
+| `--stats-only`            | off   | Print the instance's cost scale and slack-cost ceiling for the chosen `--solver` as CSV and exit without solving |
 | `--col-age-limit N`       | 5     | Purge columns after N idle iters (`0` disables) |
 | `--row-inactivity N`      | 5     | Purge cap rows after N idle iters (`0` disables) |
 | `--neg-rc-tol X`          | -1e-3 | Reduced-cost acceptance threshold |
+| `--time-limit S`          | 0     | Wall-clock budget in seconds (`0` = off); stops at the next iteration and reports the best UB/LB |
 | `--strategy S`            | pricer-light | `pricer-light` or `pricer-heavy` preset |
+| `--bounded-pricing`       | off   | Stop each source's A* once the duals prove no improving column remains |
+| `-h`, `--help`            |       | Print the options and exit |
+
+A solve prints one CSV header and one row on stdout (`instance, formulation,
+iterations, columns, objective, lower_bound, optimal, time, time_lp,
+time_pricing, time_separation`); the iteration log and banners go to stderr.
+`lower_bound` is empty when no iteration priced every source.
 
 ```bash
 # CommaLab format
@@ -506,7 +526,7 @@ exits non-zero on any mismatch.
 ## Citing
 
 Cite the paper for the result and the archived release for the code.
-[`CITATION.cff`](CITATION.cff) carries both in machine-readable form — GitHub's
+[`CITATION.cff`](https://github.com/spoorendonk/mcfcg/blob/main/CITATION.cff) carries both in machine-readable form — GitHub's
 "Cite this repository" button reads it.
 
 The paper is **arXiv:2509.24656**, <https://arxiv.org/abs/2509.24656>. Its
@@ -552,5 +572,5 @@ carries it.
 MIT, except for parts of the graph layer (`include/mcfcg/graph/`, plus one
 reverse-Dijkstra loop in `include/mcfcg/cg/pricer_base.h`) derived from
 [melon](https://github.com/fhamonic/melon), which stay under the Boost Software
-License 1.0. [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) lists them, and
-[`LICENSES/BSL-1.0.txt`](LICENSES/BSL-1.0.txt) holds the licence text.
+License 1.0. [`THIRD_PARTY_NOTICES.md`](https://github.com/spoorendonk/mcfcg/blob/main/THIRD_PARTY_NOTICES.md) lists them, and
+[`LICENSES/BSL-1.0.txt`](https://github.com/spoorendonk/mcfcg/blob/main/LICENSES/BSL-1.0.txt) holds the licence text.
