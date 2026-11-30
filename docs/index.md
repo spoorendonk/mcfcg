@@ -17,7 +17,7 @@
 ```{figure} figures/planar-light.svg
 :figclass: only-light
 :align: center
-:alt: A planar network of 150 nodes and 425 edges. Thick edges in full colour, the saturated ones, form chains through the middle of the network; paler edges carry some flow, and the thin grey ones, mostly along the border, carry none.
+:alt: A planar network of 150 nodes and 425 edges. Thick edges in full colour, the saturated ones, form chains through the middle of the network; paler edges carry some flow, and the thin grey ones carry none.
 
 The CommaLab instance `planar150` (150 nodes, 850 arcs, 2239 commodities) with
 an optimal multicommodity flow. An edge's width is the flow in its busier
@@ -29,7 +29,7 @@ recovered from its arc costs, which are the arcs' squared lengths.
 ```{figure} figures/planar-dark.svg
 :figclass: only-dark
 :align: center
-:alt: A planar network of 150 nodes and 425 edges. Thick edges in full colour, the saturated ones, form chains through the middle of the network; paler edges carry some flow, and the thin grey ones, mostly along the border, carry none.
+:alt: A planar network of 150 nodes and 425 edges. Thick edges in full colour, the saturated ones, form chains through the middle of the network; paler edges carry some flow, and the thin grey ones carry none.
 
 The CommaLab instance `planar150` (150 nodes, 850 arcs, 2239 commodities) with
 an optimal multicommodity flow. An edge's width is the flow in its busier

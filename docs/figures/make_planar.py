@@ -9,20 +9,21 @@ no solver, so every run draws the same files. It reads, next to itself:
 
 - `planar150-nodes.csv`: integer node coordinates. The instance file holds
   none, but its costs are the squared lengths of its arcs, and these
-  coordinates, recovered from the costs up to a rotation or reflection of the
-  plane, give every arc's cost exactly.
+  coordinates, recovered from the costs and placed by a rotation, reflection
+  and translation of the plane, give every arc's cost exactly.
 - `planar150-flows.csv`: the total flow on each arc that has any, over all
   commodities, in an optimal solution. It is HiGHS's solution of the compact
   LP that `mcfcg_cli data/commalab/planar/planar150 --write-mps` writes; with
   degenerate optima another solver may return another one.
 
 check() tests both against the instance before anything is drawn: the costs,
-no two edges crossing, the flow's conservation, capacities, and its cost
-against data/commalab/planar/optimal.csv.
+no two edges crossing or overlapping, the flow's conservation and its arcs'
+bounds, and its cost against data/commalab/planar/optimal.csv.
 
 It writes, next to itself, `planar-light.svg` and `planar-dark.svg` (the
-landing page's figure, one per Furo colour mode: the instance's edges, an
-edge's width its larger direction's flow, the saturated ones in full colour),
+landing page's figure, one per Furo colour mode: the instance's edges, as wide
+as their larger direction's flow (those without any thin and grey), the
+saturated ones in full colour),
 `logo-light.svg` and `logo-dark.svg` (the sidebar logo: LOGO_NODE of the
 figure with its neighbours), `favicon.svg` (the same), and `planar-card.png`
 (the light figure's marks on a white card, the image a link to the site shows
@@ -32,7 +33,6 @@ describe them.
 """
 
 import csv
-import math
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -42,7 +42,8 @@ from PIL import Image, ImageColor, ImageDraw
 HERE = Path(__file__).resolve().parent
 PLANAR = HERE.parent.parent / "data" / "commalab" / "planar"
 INSTANCE = "planar150"
-# A node of the figure with evenly spread neighbours and clearly unequal flows.
+# A node of the figure with evenly spread neighbours, two of them reached by
+# saturated edges.
 LOGO_NODE = 42
 
 FIGURE_SIZE = (640.0, 490.0)
@@ -136,13 +137,27 @@ def turn(p: Point, q: Point, r: Point) -> int:
     return (area > 0) - (area < 0)
 
 
+def between(p: Point, q: Point, r: Point) -> bool:
+    """Whether r, on the line through p and q, lies on the segment p-q."""
+    return all(min(a, b) <= c <= max(a, b) for a, b, c in zip(p, q, r))
+
+
 def check(inst: Instance) -> float:
     """Exit unless the committed data fits the instance; the flow's cost."""
     pos = inst.nodes
     for (a, b), arc in inst.arcs.items():
         if (pos[a][0] - pos[b][0]) ** 2 + (pos[a][1] - pos[b][1]) ** 2 != arc.cost:
             raise SystemExit(f"arc {a}-{b}: its length squared is not its cost")
+    if len(set(pos.values())) < len(pos):
+        raise SystemExit("two nodes share their coordinates")
     edges = inst.edges()
+    # No node on another edge: with it, edges that overlap or touch are out, and
+    # the turns below tell crossings from edges that only share an end.
+    for a, b in edges:
+        p, q = pos[a], pos[b]
+        for v, r in pos.items():
+            if v not in (a, b) and turn(p, q, r) == 0 and between(p, q, r):
+                raise SystemExit(f"node {v} lies on edge {a}-{b}")
     for i, (a, b) in enumerate(edges):
         for c, d in edges[:i]:
             if len({a, b, c, d}) < 4:
@@ -157,19 +172,22 @@ def check(inst: Instance) -> float:
     for a, b, demand in inst.commodities:
         balance[a] += demand
         balance[b] -= demand
+    # Written as `not`, so that a NaN fails each test too.
     for (a, b), flow in inst.flows.items():
-        if flow > inst.arcs[a, b].capacity + 1e-6:
-            raise SystemExit(f"arc {a}-{b}: flow {flow} over its capacity")
+        if (a, b) not in inst.arcs:
+            raise SystemExit(f"a flow on {a}-{b}, which is no arc")
+        if not 0 <= flow <= inst.arcs[a, b].capacity + 1e-6:
+            raise SystemExit(f"arc {a}-{b}: flow {flow} outside its bounds")
         balance[a] -= flow
         balance[b] += flow
-    if max(abs(v) for v in balance.values()) > 1e-6:
+    if not all(abs(v) <= 1e-6 for v in balance.values()):
         raise SystemExit("the flow is not conserved")
     cost = sum(inst.arcs[e].cost * flow for e, flow in inst.flows.items())
     with (PLANAR / "optimal.csv").open() as f:
         (optimum,) = (
             float(r["optimal"]) for r in csv.DictReader(f) if r["instance"] == INSTANCE
         )
-    if abs(cost - optimum) > 1e-6 * optimum:
+    if not abs(cost - optimum) <= 1e-6 * optimum:
         raise SystemExit(f"the flow's cost {cost} is not the optimum {optimum}")
     return cost
 
