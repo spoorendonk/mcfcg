@@ -179,8 +179,9 @@ TEST_F(TntpTest, ReadsFreeFlowCostAndDividedDemand) {
 }
 
 // #62: 4294967298 wrapped to vertex 2 and the instance was solved as such.
-TEST_F(TntpTest, DestinationOutsideUint32IsAnError) {
-    for (const char* destination : {"4294967298", "+4294967298", "99999999999999999999999", "-1"}) {
+TEST_F(TntpTest, DestinationThatIsNoVertexIsAnError) {
+    for (const char* destination :
+         {"4294967298", "+4294967298", "99999999999999999999999", "-1", "3.0", "3x"}) {
         try {
             (void)read(destination);
             ADD_FAILURE() << destination << " was accepted";
@@ -202,7 +203,7 @@ TEST_F(TntpTest, SignedDestinationIsRead) {
 
 // Not a vertex number: skipped with a warning, and the next line still read.
 TEST_F(TntpTest, DestinationThatIsNoIntegerIsSkipped) {
-    for (const char* destination : {"3.0", "-", "+", "+-3", "3x"}) {
+    for (const char* destination : {"-", "+", "+-3", "x"}) {
         const auto inst = read(destination);
         ASSERT_EQ(inst.commodities.size(), 1U) << destination;
         EXPECT_EQ(inst.commodities[0].sink, 1U) << destination;
@@ -243,4 +244,10 @@ TEST_F(InstanceTest, ZeroBasedFileIsAnError) {
 TEST_F(InstanceTest, ArcVertexBeyondTheGraphIsAnError) {
     std::ofstream(path) << "4\n1\n1\n1 5 1 10\n1 2 1\n";
     EXPECT_THROW((void)mcfcg::read_commalab(path), std::runtime_error);
+}
+
+TEST_F(TntpTest, CommentNamingTheOriginColumnIsSkipped) {
+    const auto inst = read("3", "~ Origin Destination : Flow\nOrigin 1\n ~ Origin again");
+    ASSERT_EQ(inst.commodities.size(), 2U);
+    EXPECT_EQ(inst.commodities[0].source, 0U);
 }

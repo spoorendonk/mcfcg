@@ -15,9 +15,10 @@
 
 namespace mcfcg {
 
-// `OutOfRange` is an integer no uint32_t holds, kept apart from a token that is
-// no integer at all: reading it modulo 2^32 would name some other vertex.
-enum class VertexParse : uint8_t { Ok, Malformed, OutOfRange };
+// `Invalid` starts as a number but is no vertex (-1, 4294967298, 3.0), kept
+// apart from a token that is no number at all: its leading integer, or its value
+// modulo 2^32, could name some other vertex.
+enum class VertexParse : uint8_t { Ok, Malformed, Invalid };
 
 // Read a vertex number: the whole token, an optional sign and digits. The value
 // is as written, so 1-based.
@@ -26,10 +27,10 @@ static VertexParse parse_vertex(const std::string& token, uint32_t& vertex) {
     const char* const begin = token.data() + (negative || token.starts_with('+') ? 1 : 0);
     const char* const end = token.data() + token.size();
     const auto [ptr, error] = std::from_chars(begin, end, vertex);
-    if (error == std::errc::invalid_argument || ptr != end) {
+    if (error == std::errc::invalid_argument) {
         return VertexParse::Malformed;
     }
-    return negative || error != std::errc{} ? VertexParse::OutOfRange : VertexParse::Ok;
+    return negative || error != std::errc{} || ptr != end ? VertexParse::Invalid : VertexParse::Ok;
 }
 
 // Read the metadata block of *_net.tntp up to and including <END OF METADATA>;
@@ -49,7 +50,7 @@ static uint32_t parse_net_metadata(std::istream& file) {
     return num_nodes;
 }
 
-// The column header line: first non-blank character is '~'.
+// A comment line, such as the net file's column header: first non-blank character is '~'.
 static bool is_column_header(const std::string& line) {
     for (char c : line) {
         if (c == ' ' || c == '\t') {
@@ -98,7 +99,7 @@ static void parse_net(std::istream& file, const std::string& path, uint32_t& num
         uint32_t t = 0;
         const VertexParse from_parse = parse_vertex(from, s);
         const VertexParse to_parse = parse_vertex(to, t);
-        if (from_parse == VertexParse::OutOfRange || to_parse == VertexParse::OutOfRange) {
+        if (from_parse == VertexParse::Invalid || to_parse == VertexParse::Invalid) {
             std::string message = "Invalid arc vertex in line '";
             message.append(line).append("' in: ").append(path);
             throw std::runtime_error(message);
@@ -124,9 +125,9 @@ static void parse_net(std::istream& file, const std::string& path, uint32_t& num
 // carries no pair; `Malformed` is input that does not fit the grammar at all.
 // The distinction is the whole point of the counter: conflating the two made
 // every clean trips file report one "malformed" token per OD pair.
-// `BadVertex` is a destination no uint32_t holds: kept apart from `Malformed`,
-// which is skipped with a warning, and from a wrapped value, which would name
-// some other vertex.
+// `BadVertex` is a destination (a number with its ':') that is no vertex: an
+// error, where `Malformed` is skipped with a warning.  The ':' is what tells it
+// from the demand left over after a skipped destination.
 enum class PairParse : uint8_t { Pair, Separator, Malformed, BadVertex };
 
 // The format writes a ';' after every pair, sometimes glued to the number.
@@ -146,16 +147,16 @@ static PairParse parse_od_pair(std::istringstream& iss, std::string& token, uint
     if (token.empty()) {
         return PairParse::Separator;
     }
-    switch (parse_vertex(token, dest)) {
-        case VertexParse::OutOfRange:
-            return PairParse::BadVertex;
-        case VertexParse::Malformed:
-            return PairParse::Malformed;
-        case VertexParse::Ok:
-            break;
-    }
-    if (!(iss >> token) || token != ":") {
+    const VertexParse parsed = parse_vertex(token, dest);
+    if (parsed == VertexParse::Malformed) {
         return PairParse::Malformed;
+    }
+    std::string colon;
+    if (!(iss >> colon) || colon != ":") {
+        return PairParse::Malformed;
+    }
+    if (parsed == VertexParse::Invalid) {
+        return PairParse::BadVertex;
     }
     if (!(iss >> token)) {
         return PairParse::Malformed;
@@ -196,6 +197,12 @@ static uint32_t parse_origin(const std::string& line, const std::string& path) {
     return origin;
 }
 
+static void skip_metadata(std::istream& file) {
+    std::string line;
+    while (std::getline(file, line) && !line.contains("<END OF METADATA>")) {
+    }
+}
+
 // Parse *_trips.tntp: skip metadata, read Origin blocks with dest:demand pairs.
 //
 // `malformed` counts tokens inside an Origin block that did not parse as a
@@ -208,14 +215,12 @@ static void parse_trips(std::istream& file, const std::string& path, double dema
                         std::vector<Commodity>& commodities, uint32_t& malformed) {
     malformed = 0;
     std::string line;
-    bool past_metadata = false;
     uint32_t current_origin = 0;
 
+    skip_metadata(file);
     while (std::getline(file, line)) {
-        if (!past_metadata) {
-            if (line.contains("<END OF METADATA>")) {
-                past_metadata = true;
-            }
+        // A comment, which may well name the columns "Origin" and "Destination".
+        if (is_column_header(line)) {
             continue;
         }
 
