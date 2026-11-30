@@ -229,6 +229,9 @@ protected:
     // counters below are accumulated over the priced batches.  All zeros
     // whenever bounded pricing is off.
     std::vector<uint8_t> _source_bound_fired;
+    // _source_unsettled[s] is 1 when the most recent A* run for source s ended
+    // with a sink unsettled, whatever the reason: no path, or the pricing bound.
+    std::vector<uint8_t> _source_unsettled;
     uint64_t _last_bounded_count = 0;
     uint64_t _last_priced_count = 0;
 
@@ -267,6 +270,7 @@ public:
         _bounded_pricing = bounded_pricing;
         _round_slack_per_demand = 0.5 * static_cast<double>(inst.graph.num_vertices()) / SCALE;
         _source_bound_fired.assign(inst.sources.size(), 0);
+        _source_unsettled.assign(inst.sources.size(), 0);
         _last_bounded_count = 0;
         _last_priced_count = 0;
 
@@ -406,6 +410,19 @@ public:
     // chosen path's and the true-min path's rounding).  Subtract this
     // from the Lagrangian bound to certify it.
     [[nodiscard]] double lb_error_bound() const noexcept { return _last_rc_error_bound; }
+
+    // Sources whose most recent A* run left a sink unsettled.  Settled means
+    // reachable, so every unreachable commodity is in one of these once each
+    // source has been priced, which is what the warm start uses them for.
+    [[nodiscard]] std::vector<uint32_t> unsettled_sources() const {
+        std::vector<uint32_t> result;
+        for (uint32_t s = 0; s < _source_unsettled.size(); ++s) {
+            if (_source_unsettled[s] != 0) {
+                result.push_back(s);
+            }
+        }
+        return result;
+    }
 
     // Round-robin cursor parked by the last price() call; exposed for
     // tests that verify partial pricing (PricerHeavy) advances it
@@ -593,6 +610,7 @@ protected:
             dijk.run_until_targets(is_target, num_targets);
         }
         _source_bound_fired[s_idx] = bound_f.has_value() ? 1 : 0;
+        _source_unsettled[s_idx] = num_targets > 0 ? 1 : 0;
 
         self().process_source(s_idx, src, duals, mu, dijk, new_columns, thread_id, bound_f);
 

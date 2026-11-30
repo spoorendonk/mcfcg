@@ -126,6 +126,7 @@ set(BUILD_TESTING ${BUILD_TESTING_ORIG} CACHE BOOL "" FORCE)
 
 # mcfcg library
 add_library(mcfcg
+    src/connectivity.cpp
     src/io/commalab_reader.cpp
     src/io/commalab_writer.cpp
     src/io/tntp_reader.cpp
@@ -279,6 +280,7 @@ FetchContent_MakeAvailable(googletest)
 
 add_executable(mcfcg_tests
     test/smoke_test.cpp
+    test/connectivity_test.cpp
     test/static_map_test.cpp
     test/static_digraph_test.cpp
     test/d_ary_heap_test.cpp

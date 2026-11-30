@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -20,15 +21,12 @@ struct Source {
     std::vector<uint32_t> commodity_indices;
 };
 
-// Connectivity contract: every commodity's source→sink pair should be
-// reachable in `graph`.  The pricer handles a disconnected commodity
-// gracefully in `CommodityRows` slack mode (the demand-row slack
-// absorbs the unmet demand; the CG loop terminates with
-// `optimal=false` once slacks saturate at the ceiling), but in
-// `EdgeRows` mode the first LP solve returns infeasible because no
-// demand-row slack exists.  Callers should preprocess disconnected
-// instances via `mcfcg_clean` (drops commodities whose sink is
-// unreachable from their source) before handing them to the solver.
+// Connectivity contract: every commodity with positive demand must have a path
+// from its source to its sink in `graph`; otherwise no flow meets the demand.
+// solve_path_cg and solve_tree_cg check this before the first LP solve
+// (`require_connected`) and throw.  Neither master can be trusted to notice: the tree master counts
+// trees, not demand, and would certify an optimum that leaves the commodity
+// out (#60).  `mcfcg_clean` drops such commodities from a CommaLab file.
 struct Instance {
     static_digraph graph;
     static_map<uint32_t, double> cost;
@@ -44,6 +42,22 @@ struct Instance {
 Instance read_commalab(const std::string& path);
 void write_commalab(const Instance& inst, const std::string& path);
 std::vector<Source> group_by_source(const std::vector<Commodity>& commodities);
+
+// Indices, ascending, of the commodities with no path from source to sink in
+// the graph, whatever their demand.  One breadth-first search per source, so
+// `inst.sources` must be `group_by_source(inst.commodities)`.
+// The overload looks only at the sources with the given indices into
+// `inst.sources`.
+std::vector<uint32_t> unreachable_commodities(const Instance& inst);
+std::vector<uint32_t> unreachable_commodities(const Instance& inst,
+                                              std::span<const uint32_t> source_indices);
+
+// Throw std::invalid_argument, naming the first such commodity (numbered from
+// 1, as in the instance file), if any commodity with positive demand has no
+// path from its source to its sink.  The overload looks only at the sources
+// with the given indices.
+void require_connected(const Instance& inst);
+void require_connected(const Instance& inst, std::span<const uint32_t> source_indices);
 
 // Read an instance in TNTP transportation-network format; see
 // https://github.com/bstabler/TransportationNetworks for the spec.

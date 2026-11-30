@@ -9,6 +9,7 @@
 #include "mcfcg/cg/master_base.h"
 #include "mcfcg/cg/path_cg.h"
 #include "mcfcg/cg/pricer_base.h"
+#include "mcfcg/instance.h"
 #include "mcfcg/util/limits.h"
 #include "mcfcg/util/thread_pool.h"
 #include "mcfcg/util/timer.h"
@@ -118,7 +119,9 @@ CGResult solve_cg(const Instance& inst, const CGParams& params, GetDuals get_pri
     // its own monotonic start point.
     const auto wall_start = std::chrono::steady_clock::now();
 
-    if (params.warm_start) {
+    if (!params.warm_start) {
+        require_connected(inst);
+    } else {
         // One-shot initialization: price every source against +inf duals to
         // seed the master with at least one column per source.  Every column
         // prices out against +inf, so the pass explores the full reachable
@@ -133,6 +136,11 @@ CGResult solve_cg(const Instance& inst, const CGParams& params, GetDuals get_pri
         auto empty_mu = inst.graph.create_arc_map<double>(0.0);
         auto init_cols = pricer.price(big_duals, empty_mu, true);
         tally_pricing();
+        // Reject a disconnected commodity before either master can misread it
+        // (see Instance): a breadth-first search, over only the sources this
+        // sweep could not settle.  None on a connected instance, where a search
+        // per source would cost as much as the rest of the solve (SBT-56295).
+        require_connected(inst, pricer.unsettled_sources());
         if (!init_cols.empty()) {
             master.add_columns(std::move(init_cols));
         }

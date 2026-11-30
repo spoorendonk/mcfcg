@@ -363,9 +363,8 @@ TEST(ThreadedExecution, WinnipegPath) {
 // pricer skips the affected commodity and emits columns for the reachable
 // ones; the tree pricer builds a partial tree over the reachable sinks.
 // This regression test locks in the behavior contract from commit c20b757
-// by driving the pricers directly (the full CG loop is harder to observe
-// because CommodityRows slacks eventually saturate at the cost ceiling and
-// the loop runs to max_iterations on a truly disconnected instance).
+// by driving the pricers directly: solve_*_cg rejects such an instance before
+// pricing anything (Connectivity.* in connectivity_test.cpp).
 namespace unreachable_test {
 // 4 vertices.  Vertex 3 is isolated — no incident arcs.
 // Source 0 has two commodities: 0→2 (reachable) and 0→3 (unreachable).
@@ -1067,6 +1066,9 @@ public:
     }
     [[nodiscard]] uint64_t last_priced_count() const noexcept {
         return _bounded.last_priced_count();
+    }
+    [[nodiscard]] std::vector<uint32_t> unsettled_sources() const {
+        return _base.unsettled_sources();
     }
 
     void filter_for_new_caps(const std::vector<uint32_t>& new_cap_arcs) {

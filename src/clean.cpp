@@ -1,11 +1,13 @@
+#include <algorithm>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <exception>
 #include <string>
+#include <utility>
+#include <vector>
 
-#include "mcfcg/graph/dijkstra.h"
-#include "mcfcg/graph/dijkstra_workspace.h"
 #include "mcfcg/instance.h"
 
 namespace {
@@ -43,34 +45,19 @@ int run_clean(int argc, char* argv[]) {
     std::fprintf(stderr, "Input: %u vertices, %u arcs, %zu commodities\n",
                  inst.graph.num_vertices(), inst.graph.num_arcs(), inst.commodities.size());
 
-    // Build unit-weight arc map for reachability via Dijkstra
-    auto lengths = inst.graph.create_arc_map<int64_t>();
-    for (uint32_t a : inst.graph.arcs()) {
-        lengths[a] = 1;
-    }
-
+    // Kept in source-group order, the order the writer has always produced.
+    const std::vector<uint32_t> removed = mcfcg::unreachable_commodities(inst);
     std::vector<mcfcg::Commodity> kept;
-    uint32_t removed = 0;
-
-    mcfcg::dijkstra_workspace ws(inst.graph.num_vertices());
-    mcfcg::dijkstra<mcfcg::dijkstra_store_distances> dijk(inst.graph, lengths, ws);
-
-    for (auto& src_group : inst.sources) {
-        dijk.reset();
-        dijk.add_source(src_group.vertex);
-        dijk.run();
-
-        for (uint32_t k_idx : src_group.commodity_indices) {
-            auto& k = inst.commodities[k_idx];
-            if (dijk.visited(k.sink)) {
-                kept.push_back(k);
-            } else {
-                ++removed;
+    for (const auto& src_group : inst.sources) {
+        for (uint32_t k : src_group.commodity_indices) {
+            if (!std::ranges::binary_search(removed, k)) {
+                kept.push_back(inst.commodities[k]);
             }
         }
     }
 
-    std::fprintf(stderr, "Removed %u unreachable commodities, kept %zu\n", removed, kept.size());
+    std::fprintf(stderr, "Removed %zu unreachable commodities, kept %zu\n", removed.size(),
+                 kept.size());
 
     // Rebuild instance with kept commodities
     auto sources = mcfcg::group_by_source(kept);

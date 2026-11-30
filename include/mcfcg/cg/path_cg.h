@@ -141,7 +141,8 @@ struct CGParams {
     // bound can stop a search while an unreachable target is still pending
     // whenever some *other* sink keeps the A* heuristic finite, which
     // suppresses the partial tree column the unbounded path would emit.
-    // Preprocess with mcfcg_clean, as the pricer already asks.
+    // solve_*_cg rejects unreachable sinks with demand, so this concerns only a
+    // zero-demand one, or a pricer driven directly.
     bool bounded_pricing = false;
     uint32_t num_threads = 0;         // 0 = auto-detect via hardware_concurrency
     uint32_t pricing_batch_size = 0;  // 0 = all sources in one batch

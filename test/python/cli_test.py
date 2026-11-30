@@ -182,6 +182,20 @@ class ErrorTest(CliTestCase):
         self.assertIn("error: Cannot open file", proc.stderr)
         self.assertEqual(proc.stdout, "")
 
+    def test_disconnected_commodity_is_an_error_naming_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dirty = os.path.join(tmp, "dirty.txt")
+            with open(dirty, "w") as f:
+                f.write(DISCONNECTED)
+            for formulation in ("path", "tree"):
+                with self.subTest(formulation=formulation):
+                    proc = run(CLI, dirty, "--formulation", formulation)
+                    self.assertEqual(proc.returncode, 1)
+                    self.assertIn("error: infeasible instance: commodity 2 (vertex 1 to 4",
+                                  proc.stderr)
+                    self.assertIn("mcfcg_clean", proc.stderr)
+                    self.assertEqual(proc.stdout, "", "no row for a refused instance")
+
     def test_unknown_formulation_is_an_error(self):
         proc = run(CLI, GRID1, "--formulation", "arc")
         self.assertEqual(proc.returncode, 1)
