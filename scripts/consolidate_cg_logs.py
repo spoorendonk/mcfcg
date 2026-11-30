@@ -111,6 +111,12 @@ def main():
             # (no result row) still contributes its memory — a cell killed at its
             # high-water mark is precisely the one the memory comparison turns on.
             kb, mem_source = bs.parse_peak_rss(text)
+            # No column for this: the table's columns are fixed, and a cell that
+            # needed it is one to rerun or footnote, so say so while building.
+            fallbacks = bs.count_lp_fallbacks(text)
+            if fallbacks:
+                sys.stderr.write(f"warning: {os.path.join(logdir, fn)}: {fallbacks} LP "
+                                 f"solve(s) redone with simplex, time is not HiPO's alone\n")
             # Exit disposition, likewise from the header — the child cannot report
             # how it died, so a run killed by a signal prints nothing at all and
             # the ONLY trace is `# returncode:`. Without this a killed cell landed

@@ -36,6 +36,9 @@ void log_solver_config(const char* backend, const char* version, const char* met
 class HiGHSSolver : public LPSolver {
 private:
     Highs _highs;
+    std::string _method;
+    uint32_t _num_solves = 0;
+    uint32_t _num_fallbacks = 0;
     uint32_t _num_cols = 0;
     uint32_t _num_rows = 0;
 
@@ -67,7 +70,8 @@ public:
         // linked (before, it fell back to dual simplex). Ignoring the status
         // would leave the solver at its default while the banner below still
         // reads method=hipo, so a rejected method is an error.
-        if (_highs.setOptionValue("solver", method) != HighsStatus::kOk) {
+        _method = method;
+        if (_highs.setOptionValue("solver", _method) != HighsStatus::kOk) {
             throw std::runtime_error(std::string("HiGHS rejected solver=") + method +
                                      " (for hipo: HiPO's extras are not linked, see "
                                      "BUILD_SHARED_EXTRAS_LIB in CMakeLists.txt; "
@@ -84,6 +88,18 @@ public:
         char version[64];
         std::snprintf(version, sizeof(version), "%s-%s", highsVersion(), highsGithash());
         log_solver_config("highs", version, method, /*gpu=*/false, static_cast<int>(threads));
+    }
+
+    HiGHSSolver(const HiGHSSolver&) = delete;
+    HiGHSSolver& operator=(const HiGHSSolver&) = delete;
+    HiGHSSolver(HiGHSSolver&&) = delete;
+    HiGHSSolver& operator=(HiGHSSolver&&) = delete;
+
+    ~HiGHSSolver() override {
+        if (_num_fallbacks > 0) {
+            std::fprintf(stderr, "[lp-fallback] backend=highs total=%u of %u solves\n",
+                         _num_fallbacks, _num_solves);
+        }
     }
 
     uint32_t add_cols(const std::vector<double>& obj, const std::vector<double>& lb,
@@ -185,7 +201,27 @@ public:
         // recovery): round the interior point to a vertex so basic slacks
         // collapse to exactly 0 and a slack-free UB can be certified.
         _highs.setOptionValue("run_crossover", certify ? "on" : "off");
+        ++_num_solves;
         auto status = _highs.run();
+        // HiPO can end a feasible LP in an internal error, e.g. a NaN when its
+        // gap is already about 1.2e-8 to 2.5e-8 against a target of 1e-8
+        // (#63, BUS-7896 under load). Solving the same LP again with HiPO, as
+        // the certify retry in solve_cg does, repeats the trajectory digit for
+        // digit and fails the same way, so this one LP is solved by simplex
+        // instead. HiGHS does that itself for an Unknown HiPO status (with
+        // crossover on), but not for an error. The line is printed without
+        // --verbose-solver too: benchmark_solvers.py counts it, since the run's
+        // time is then not HiPO's alone.
+        if (status == HighsStatus::kError && _method == "hipo") {
+            ++_num_fallbacks;
+            std::fprintf(stderr,
+                         "[lp-fallback] backend=highs solve=%u: hipo failed (%s), redone with "
+                         "simplex\n",
+                         _num_solves, _highs.modelStatusToString(_highs.getModelStatus()).c_str());
+            _highs.setOptionValue("solver", "simplex");
+            status = _highs.run();
+            _highs.setOptionValue("solver", _method);
+        }
         if (status != HighsStatus::kOk) {
             return LPStatus::Error;
         }

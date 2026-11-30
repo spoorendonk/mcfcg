@@ -122,5 +122,33 @@ class ScopeOrderingTest(unittest.TestCase):
                     time_limit + bm.HARNESS_TIMEOUT_GRACE_SEC + bm.KILL_FLUSH_SEC)
 
 
+class LpFallbackTest(unittest.TestCase):
+    """A run whose LPs were partly solved by simplex must not look like HiPO's."""
+
+    STDERR = ("[lp-config] backend=highs version=1.16.0 method=hipo exec=CPU\n"
+              "[lp-fallback] backend=highs solve=12: hipo failed (Solve error), "
+              "redone with simplex\n"
+              "[lp-fallback] backend=highs solve=14: hipo failed (Solve error), "
+              "redone with simplex\n"
+              "[lp-fallback] backend=highs total=2 of 20 solves\n")
+
+    def test_counts_solves_and_not_the_total_line(self):
+        self.assertEqual(bs.count_lp_fallbacks(self.STDERR), 2)
+
+    def test_a_run_that_died_before_the_total_still_counts(self):
+        self.assertEqual(bs.count_lp_fallbacks(self.STDERR.rsplit("[lp-fallback]", 1)[0]), 2)
+
+    def test_a_clean_run_counts_none(self):
+        self.assertEqual(bs.count_lp_fallbacks(self.STDERR.splitlines()[0]), 0)
+
+    def test_flag_joins_the_detail_and_leaves_a_clean_row_alone(self):
+        self.assertEqual(bs.flag_lp_fallbacks("", 0), "")
+        self.assertEqual(bs.flag_lp_fallbacks("no reference", 0), "no reference")
+        self.assertEqual(bs.flag_lp_fallbacks("", 2),
+                         "LP-FALLBACK: 2 LP solve(s) redone with simplex")
+        self.assertEqual(bs.flag_lp_fallbacks("no reference", 1),
+                         "no reference; LP-FALLBACK: 1 LP solve(s) redone with simplex")
+
+
 if __name__ == "__main__":
     unittest.main()

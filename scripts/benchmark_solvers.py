@@ -517,6 +517,29 @@ def parse_lp_config(stderr):
     return ""
 
 
+def count_lp_fallbacks(stderr):
+    """Number of LP solves the backend redid with another method.
+
+    HiGHS prints one `[lp-fallback] backend=highs solve=K: ...` line per solve
+    (highs_solver.cpp) and a `total=` line at the end. The per-solve lines are
+    counted, so a run that died before printing the total still counts.
+    """
+    return sum(1 for line in stderr.splitlines()
+               if re.match(r"\s*\[lp-fallback\] backend=\S+ solve=", line))
+
+
+def flag_lp_fallbacks(detail, count):
+    """Append the fallback flag to a row's `detail`; unchanged when count is 0.
+
+    The `config` column reads method=hipo either way (it is what the backend was
+    asked for), so without this a timing row would mix two solvers silently.
+    """
+    if not count:
+        return detail
+    flag = f"LP-FALLBACK: {count} LP solve(s) redone with simplex"
+    return f"{detail}; {flag}" if detail else flag
+
+
 def run_one(binary, instance, solver, formulation, extra, max_iters, log_path=None,
             time_limit=None):
     # `solver` is a config label (see SOLVER_CONFIGS): maps to the --solver flag
@@ -569,6 +592,7 @@ def run_one(binary, instance, solver, formulation, extra, max_iters, log_path=No
     peak_rss_kb = read_peak_mem_kb(mem_path)
     mem_gb = mem_gb_from_kb(peak_rss_kb)
     config = parse_lp_config(stderr)
+    fallbacks = count_lp_fallbacks(stderr)
     # Parse BEFORE the log write so the header's `# outcome:` is the same verdict
     # this function returns. It used to be rc-derived only, so a clean exit that
     # printed nothing parseable wrote `# outcome: ok` into a log whose CSV row said
@@ -584,7 +608,7 @@ def run_one(binary, instance, solver, formulation, extra, max_iters, log_path=No
     if returncode != 0:
         tail = "\n".join(stderr.strip().splitlines()[-3:])
         return {"outcome": "error", "returncode": returncode, "stderr_tail": tail,
-                "mem_gb": mem_gb, "config": config}
+                "mem_gb": mem_gb, "config": config, "fallbacks": fallbacks}
     if row is None:
         # rc really was 0 -- the child exited cleanly and printed nothing
         # parseable. Reporting anything else here would put an inference where a
@@ -592,7 +616,7 @@ def run_one(binary, instance, solver, formulation, extra, max_iters, log_path=No
         # tail no longer carries its own "no CSV row" prefix.
         tail = "\n".join(stderr.strip().splitlines()[-3:])
         return {"outcome": "error", "returncode": 0, "stderr_tail": tail,
-                "mem_gb": mem_gb, "config": config}
+                "mem_gb": mem_gb, "config": config, "fallbacks": fallbacks}
     return {
         "outcome": "ok",
         "returncode": returncode,
@@ -604,6 +628,7 @@ def run_one(binary, instance, solver, formulation, extra, max_iters, log_path=No
         "time": float(row["time"]),
         "mem_gb": mem_gb,
         "config": config,
+        "fallbacks": fallbacks,
     }
 
 
@@ -696,6 +721,7 @@ def main():
               "exit_status", "objective", "ref", "rel_err", "pass", "optimal", "iterations",
               "columns", "time", "mem_gb", "config", "detail"]
     rows = []
+    fallback_runs = 0
     summary = {s: {"pass": 0, "fail": 0, "wrong": 0, "error": 0, "noref": 0} for s in solvers}
 
     for family in families:
@@ -772,6 +798,10 @@ def main():
                     rec["detail"] = f"{lead}; {tail}" if tail else lead
                     summary[solver][r["outcome"]] += 1
                     sys.stderr.write(f"{r['outcome'].upper()} ({lead})\n")
+                fallbacks = r.get("fallbacks", 0)
+                rec["detail"] = flag_lp_fallbacks(rec["detail"], fallbacks)
+                if fallbacks:
+                    fallback_runs += 1
                 rows.append(rec)
 
     with open(args.out, "w", newline="") as f:
@@ -785,6 +815,9 @@ def main():
         c = summary[s]
         print(f"{s:<10} {c['pass']:>5} {c['fail']:>5} {c['wrong']:>6} {c['error']:>6} "
               f"{c['noref']:>6}")
+    if fallback_runs:
+        print(f"\n*** {fallback_runs} run(s) with LP-FALLBACK in `detail`: some of their LPs "
+              f"were solved by simplex, not HiPO. Do not read their times as HiPO's. ***")
     total_wrong = sum(c["wrong"] for c in summary.values())
     if total_wrong:
         print(f"\n*** {total_wrong} WRONG-OPTIMAL run(s): a backend reported optimal with a "

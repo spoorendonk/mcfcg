@@ -436,6 +436,17 @@ concurrency when the backend auto-selects); `exec` is CPU or GPU. The banner
 reports the steady-state pins — a stall-recovery certify solve transiently runs
 crossover on the crossover-capable backends (HiGHS/COPT/MOSEK; see below).
 
+**HiPO errors are redone with simplex.** On a few LPs HiGHS's HiPO ends in an
+internal error (a NaN, met close to the optimum) although the LP is feasible,
+and the same LP fails the same way every time. The HiGHS backend then solves
+that one LP again with simplex, outside the regime above, and says so on stderr:
+one
+`[lp-fallback] backend=highs solve=K: …` line per such solve and a
+`[lp-fallback] backend=highs total=N of M solves` line at the end, with nothing
+printed when N is 0. The banner still reads `method=hipo`.
+`scripts/benchmark_solvers.py` marks such a run `LP-FALLBACK` in the CSV's
+`detail` column: its time is not HiPO's alone.
+
 **HiGHS crossover-on-certify (stall recovery).** HiGHS uses the HiPO
 interior-point method with crossover **off** per iteration, so the bulk of CG is
 fast. But a pure interior-point solution is not a vertex: on the **path**
