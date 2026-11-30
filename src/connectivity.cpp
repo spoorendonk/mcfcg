@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -119,11 +120,12 @@ void require_valid_endpoints(const Instance& inst) {
 void require_valid_demands(const Instance& inst) {
     for (size_t i = 0; i < inst.commodities.size(); ++i) {
         const double demand = inst.commodities[i].demand;
-        // Written so that a NaN fails it.
-        if (!(demand >= 0.0 && std::isfinite(demand))) {
-            throw std::invalid_argument("invalid instance: commodity " + std::to_string(i + 1) +
-                                        " has demand " + std::to_string(demand) +
-                                        ", but a demand is finite and at least 0.");
+        if (!std::isfinite(demand) || demand < 0.0) {
+            // A stream, not to_string, which prints -1e-9 as -0.000000.
+            std::ostringstream message;
+            message << "invalid instance: commodity " << i + 1 << " has demand " << demand
+                    << ", but a demand is finite and at least 0.";
+            throw std::invalid_argument(message.str());
         }
     }
 }

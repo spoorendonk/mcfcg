@@ -161,6 +161,34 @@ protected:
         }
         return false;
     }
+    // `head` is "2 : 1.0" and the next pair's destination, in some spelling.
+    void expect_both_pairs_read(const char* head) {
+        testing::internal::CaptureStderr();
+        const auto inst = read(head);
+        EXPECT_EQ(testing::internal::GetCapturedStderr(), "") << head;
+        ASSERT_EQ(inst.commodities.size(), 3U) << head;
+        EXPECT_EQ(inst.commodities[0].sink, 1U) << head;
+        EXPECT_DOUBLE_EQ(inst.commodities[0].demand, 0.5) << head;
+        EXPECT_EQ(inst.commodities[1].sink, 2U) << head;
+        EXPECT_DOUBLE_EQ(inst.commodities[1].demand, 4.0) << head;
+    }
+    bool demand_is_refused(const std::string& demand) {
+        const auto inst = read("2 : " + demand + "; 3");
+        try {
+            mcfcg::require_valid_demands(inst);
+        } catch (const std::invalid_argument&) {
+            return true;
+        }
+        return false;
+    }
+    bool coefficient_is_refused(double coef) {
+        try {
+            (void)mcfcg::read_tntp(net, trips, coef);
+        } catch (const std::invalid_argument&) {
+            return true;
+        }
+        return false;
+    }
     void TearDown() override {
         std::remove(net.c_str());
         std::remove(trips.c_str());
@@ -272,23 +300,15 @@ TEST_F(TntpTest, BadDestinationWithAGluedDemandIsAnError) {
 // #62: a pair whose ':' or ';' touched a number was dropped with a warning.
 TEST_F(TntpTest, GluedPunctuationIsRead) {
     for (const char* head : {"2: 1.0; 3", "2 :1.0; 3", "2:1.0; 3", "2 : 1.0;3", "2:1.0;3"}) {
-        testing::internal::CaptureStderr();
-        const auto inst = read(head);
-        EXPECT_EQ(testing::internal::GetCapturedStderr(), "") << head;
-        ASSERT_EQ(inst.commodities.size(), 3U) << head;
-        EXPECT_EQ(inst.commodities[0].sink, 1U) << head;
-        EXPECT_DOUBLE_EQ(inst.commodities[0].demand, 0.5) << head;
-        EXPECT_EQ(inst.commodities[1].sink, 2U) << head;
-        EXPECT_DOUBLE_EQ(inst.commodities[1].demand, 4.0) << head;
+        expect_both_pairs_read(head);
     }
 }
 
 // #62: these pairs were dropped without a word and a smaller instance solved.
 // The reader keeps them, and every solve refuses them.
 TEST_F(TntpTest, DemandThatIsNoDemandReachesTheCheck) {
-    for (const char* demand : {"-4", "nan", "-inf", "inf"}) {
-        const auto inst = read(std::string("2 : ") + demand + "; 3");
-        EXPECT_THROW(mcfcg::require_valid_demands(inst), std::invalid_argument) << demand;
+    for (const char* demand : {"-4", "nan", "-inf", "inf", "1e400", "-1e400"}) {
+        EXPECT_TRUE(demand_is_refused(demand)) << demand;
     }
     // A zero is the one demand that is dropped.
     EXPECT_EQ(read("2 : 0.0; 3").commodities.size(), 2U);
@@ -298,7 +318,7 @@ TEST_F(TntpTest, CoefficientThatIsNoDivisorIsAnError) {
     (void)read("3");  // writes the files
     for (const double coef : {0.0, -2.0, std::numeric_limits<double>::infinity(),
                               std::numeric_limits<double>::quiet_NaN()}) {
-        EXPECT_THROW((void)mcfcg::read_tntp(net, trips, coef), std::invalid_argument) << coef;
+        EXPECT_TRUE(coefficient_is_refused(coef)) << coef;
     }
 }
 

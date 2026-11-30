@@ -1,5 +1,6 @@
 #include <charconv>
 #include <cmath>
+#include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <memory>
@@ -177,6 +178,10 @@ static PairParse parse_od_pair(std::istringstream& iss, std::string& token, uint
     }
     try {
         demand = std::stod(token);
+    } catch (const std::out_of_range&) {
+        // Too large or too small for a double: infinite, which
+        // require_valid_demands refuses, or (nearly) 0.
+        demand = std::strtod(token.c_str(), nullptr);
     } catch (...) {
         return PairParse::Malformed;
     }
@@ -308,7 +313,7 @@ static std::unique_ptr<std::istream> open_tntp(const std::string& path, std::str
 
 Instance read_tntp(const std::string& net_path, const std::string& trips_path, double demand_coef) {
     // An infinite one would turn every demand into 0, and a solve certify 0.
-    if (!(demand_coef > 0.0 && std::isfinite(demand_coef))) {
+    if (!std::isfinite(demand_coef) || demand_coef <= 0.0) {
         throw std::invalid_argument("the TNTP demand coefficient must be finite and above 0, not " +
                                     std::to_string(demand_coef));
     }

@@ -42,7 +42,7 @@ class TreePricer : public PricerBase<TreePricer, TreeColumn> {
             }
             // Budget left but no remaining demand: the unsettled sinks all
             // belong to zero-demand commodities (CommaLab keeps those verbatim;
-            // only the TNTP reader drops demand <= 0).  They add 0 to the tree
+            // only the TNTP reader drops demand 0).  They add 0 to the tree
             // reduced cost, so the budget is NOT proven consumed — stopping here
             // would suppress a strictly improving tree on every iteration,
             // including the final_round retry, and the CG loop would report
