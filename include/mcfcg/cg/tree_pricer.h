@@ -158,9 +158,10 @@ class TreePricer : public PricerBase<TreePricer, TreeColumn> {
             // demand, so nothing notices that this column serves fewer
             // commodities than a complete tree would, and the LP will happily
             // prefer it, for an objective below any real one (#60).
-            // solve_tree_cg therefore rejects such an instance up front
-            // (require_connected); inside a solve only a zero-demand commodity,
-            // which contributes nothing to the column, gets here that way.
+            // solve_cg therefore rejects such an instance after the warm-start
+            // sweep, before the first LP solve (require_connected); from then on
+            // only a zero-demand commodity, which contributes nothing to the
+            // column, gets here that way.
             //
             // Bounded pricing also leaves sinks unsettled, but those are
             // merely proven unattractive, not unreachable — salvage their

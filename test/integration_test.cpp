@@ -364,7 +364,7 @@ TEST(ThreadedExecution, WinnipegPath) {
 // ones; the tree pricer builds a partial tree over the reachable sinks.
 // This regression test locks in the behavior contract from commit c20b757
 // by driving the pricers directly: solve_*_cg rejects such an instance before
-// pricing anything (Connectivity.* in connectivity_test.cpp).
+// the first LP solve (Connectivity.* in connectivity_test.cpp).
 namespace unreachable_test {
 // 4 vertices.  Vertex 3 is isolated — no incident arcs.
 // Source 0 has two commodities: 0→2 (reachable) and 0→3 (unreachable).

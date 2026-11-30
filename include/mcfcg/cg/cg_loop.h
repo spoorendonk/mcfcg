@@ -36,6 +36,9 @@ template <typename Master, typename Pricer, typename GetDuals>
 // NOLINTNEXTLINE(readability-function-cognitive-complexity)
 CGResult solve_cg(const Instance& inst, const CGParams& params, GetDuals get_pricing_duals,
                   uint32_t num_entities) {
+    // First: the pricer indexes its vertex maps by every endpoint unchecked.
+    require_valid_endpoints(inst);
+
     auto pool = make_thread_pool(params.num_threads);
 
     // Resolve the CGStrategy bundle into effective_* locals; see the

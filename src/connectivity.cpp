@@ -101,6 +101,20 @@ std::vector<uint32_t> unreachable_commodities(const Instance& inst) {
     return unreachable_commodities(inst, all_sources(inst));
 }
 
+void require_valid_endpoints(const Instance& inst) {
+    for (size_t i = 0; i < inst.commodities.size(); ++i) {
+        const Commodity& k = inst.commodities[i];
+        if (!inst.graph.is_valid_vertex(k.source) || !inst.graph.is_valid_vertex(k.sink)) {
+            // + 1U wraps: a file's vertex 0 was stored as 2^32 - 1 and reads as 0.
+            const uint32_t bad = inst.graph.is_valid_vertex(k.source) ? k.sink : k.source;
+            throw std::invalid_argument("invalid instance: commodity " + std::to_string(i + 1) +
+                                        " names vertex " + std::to_string(bad + 1U) +
+                                        ", but vertices are numbered from 1 to " +
+                                        std::to_string(inst.graph.num_vertices()) + ".");
+        }
+    }
+}
+
 void require_connected(const Instance& inst) { require_connected(inst, all_sources(inst)); }
 
 void require_connected(const Instance& inst, std::span<const uint32_t> source_indices) {

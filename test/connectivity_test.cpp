@@ -1,7 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -9,7 +11,9 @@
 
 #include "mcfcg/cg/master_base.h"
 #include "mcfcg/cg/path_cg.h"
+#include "mcfcg/cg/pricer.h"
 #include "mcfcg/cg/tree_cg.h"
+#include "mcfcg/cg/tree_pricer.h"
 #include "mcfcg/instance.h"
 #include "test_paths.h"
 
@@ -88,11 +92,49 @@ TEST(Connectivity, DisconnectedInstanceIsAnErrorInBothFormulationsAndSlackModes)
         EXPECT_EQ(mcfcg::select_slack_mode(capacitated, static_cast<uint32_t>(inst.sources.size())),
                   mode);
         expect_both_refuse(inst, {});
-        // A bound that stops searches early, and cols capped per iteration.
+        // Neither the strategy, the bound nor the pool may disturb the check.
         expect_both_refuse(inst,
                            {.strategy = mcfcg::CGStrategy::PricerHeavy, .bounded_pricing = true});
         expect_both_refuse(inst, {.num_threads = 4});
     }
+}
+
+// Vertex 5 and 9 are past the end and 0 is a 0-based file: the pricer indexes by
+// them unchecked, so the refusal has to come before it, whatever the demand.
+TEST(Connectivity, VertexOutsideTheGraphIsRefusedByBothFormulations) {
+    const std::vector<std::pair<std::string, std::string>> cases = {
+        {"5 2 5", "vertex 5"}, {"1 9 5", "vertex 9"}, {"1 0 5", "vertex 0"}, {"1 5 0", "vertex 5"}};
+    for (const auto& [commodity, vertex] : cases) {
+        auto inst =
+            read_instance("bad_vertex", CAPACITATED_ARCS, "1 3 3\n" + commodity + "\n2 3 2\n");
+        for (Solve solve : {mcfcg::solve_path_cg, mcfcg::solve_tree_cg}) {
+            const std::string error = error_of(solve, inst, {});
+            EXPECT_NE(error.find("commodity 2 names " + vertex + ","), std::string::npos) << error;
+        }
+    }
+}
+
+// The warm start must flag only the sources it could not settle: flagging all
+// would keep every other test green and cost a search per source (37 s on
+// SBT-56295).
+template <typename Pricer>
+static std::vector<uint32_t> unsettled_after_warm_start(const mcfcg::Instance& inst,
+                                                        size_t num_entities) {
+    Pricer pricer;
+    pricer.init(inst);
+    const std::vector<double> duals(num_entities, std::numeric_limits<double>::infinity());
+    (void)pricer.price(duals, inst.graph.create_arc_map<double>(0.0), /*final_round=*/true);
+    return pricer.unsettled_sources();
+}
+
+TEST(Connectivity, WarmStartFlagsOnlyTheUnsettledSources) {
+    auto connected = read_instance("flags_none", CAPACITATED_ARCS, "1 3 3\n1 2 5\n2 3 2\n");
+    auto disconnected = read_instance("flags_one", CAPACITATED_ARCS, "1 3 3\n2 4 5\n2 3 2\n");
+    const std::vector<uint32_t> second = {1};
+    EXPECT_TRUE(unsettled_after_warm_start<mcfcg::PathPricer>(connected, 3).empty());
+    EXPECT_TRUE(unsettled_after_warm_start<mcfcg::TreePricer>(connected, 2).empty());
+    EXPECT_EQ(unsettled_after_warm_start<mcfcg::PathPricer>(disconnected, 3), second);
+    EXPECT_EQ(unsettled_after_warm_start<mcfcg::TreePricer>(disconnected, 2), second);
 }
 
 // Without the warm start there is no full pricing sweep to take the

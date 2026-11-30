@@ -93,8 +93,8 @@ class PathPricer : public PricerBase<PathPricer, Column> {
             vertex_t sink = _inst->commodities[k].sink;
             // A* exhausts its heap when no path to sink exists (disconnected
             // source→sink).  Skip that commodity and keep pricing the others.
-            // Inside a solve only a zero-demand commodity gets here that way:
-            // solve_path_cg rejects the rest up front (require_connected).
+            // After a solve's warm-start sweep only a zero-demand commodity gets
+            // here that way: solve_cg rejects the rest then (require_connected).
             //
             // Bounded pricing leaves sinks unsettled too, and those are not
             // unreachable — the frontier only proved their reduced cost is

@@ -412,8 +412,9 @@ public:
     [[nodiscard]] double lb_error_bound() const noexcept { return _last_rc_error_bound; }
 
     // Sources whose most recent A* run left a sink unsettled.  Settled means
-    // reachable, so every unreachable commodity is in one of these once each
-    // source has been priced, which is what the warm start uses them for.
+    // reachable (given valid endpoints, which solve_cg has checked), so every unreachable commodity
+    // is in one of these once each source has been priced, which is what the warm start uses them
+    // for.
     [[nodiscard]] std::vector<uint32_t> unsettled_sources() const {
         std::vector<uint32_t> result;
         for (uint32_t s = 0; s < _source_unsettled.size(); ++s) {

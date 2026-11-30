@@ -21,6 +21,10 @@ struct Source {
     std::vector<uint32_t> commodity_indices;
 };
 
+// Endpoint contract: every commodity's source and sink is a vertex of `graph`.
+// The readers do not check it; solve_path_cg and solve_tree_cg do, before
+// anything indexes by them (`require_valid_endpoints`), and throw.
+//
 // Connectivity contract: every commodity with positive demand must have a path
 // from its source to its sink in `graph`; otherwise no flow meets the demand.
 // solve_path_cg and solve_tree_cg check this before the first LP solve
@@ -51,6 +55,11 @@ std::vector<Source> group_by_source(const std::vector<Commodity>& commodities);
 std::vector<uint32_t> unreachable_commodities(const Instance& inst);
 std::vector<uint32_t> unreachable_commodities(const Instance& inst,
                                               std::span<const uint32_t> source_indices);
+
+// Throw std::invalid_argument, naming the first such commodity and vertex
+// (numbered from 1), if a commodity's source or sink, whatever its demand, is
+// not a vertex of the graph.
+void require_valid_endpoints(const Instance& inst);
 
 // Throw std::invalid_argument, naming the first such commodity (numbered from
 // 1, as in the instance file), if any commodity with positive demand has no
