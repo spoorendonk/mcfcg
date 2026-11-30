@@ -826,7 +826,11 @@ def main():
     if nonpass:
         print("\nNon-pass runs:")
         for r in nonpass:
-            d = r["detail"] or (f"rel={r['rel_err']:.2e}" if r["rel_err"] != "" else "")
+            rel = f"rel={r['rel_err']:.2e}" if r["rel_err"] != "" else ""
+            # A WRONG-OPTIMAL detail names its rel already; a fallback flag alone
+            # must not hide the error of a plain FAIL.
+            d = r["detail"] if "rel=" in r["detail"] else \
+                "; ".join(x for x in (rel, r["detail"]) if x)
             print(f"  {r['solver']:<6} {r['formulation']:<5} {r['family']:<14} "
                   f"{r['instance']:<16} {r['outcome']:<8} {d}")
 

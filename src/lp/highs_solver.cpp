@@ -209,7 +209,9 @@ public:
         // the certify retry in solve_cg does, repeats the trajectory digit for
         // digit and fails the same way, so this one LP is solved by simplex
         // instead. HiGHS does that itself for an Unknown HiPO status (with
-        // crossover on), but not for an error. The line is printed without
+        // crossover on, so only on a certify solve, and without a line here),
+        // but not for an error. Any other error of HiPO's is redone too, e.g.
+        // "infeasible or unbounded", which simplex settles. The line is printed without
         // --verbose-solver too: benchmark_solvers.py counts it, since the run's
         // time is then not HiPO's alone.
         if (status == HighsStatus::kError && _method == "hipo") {

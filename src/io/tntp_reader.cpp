@@ -1,4 +1,5 @@
 #include <charconv>
+#include <cmath>
 #include <fstream>
 #include <iostream>
 #include <memory>
@@ -278,10 +279,12 @@ static void parse_trips(std::istream& file, const std::string& path, double dema
                 throw_bad_destination(token, current_origin, path);
             }
 
-            // A zero (or negative) demand is a well-formed TNTP entry, not a
-            // parse failure — most trips files list every OD pair — so it is
-            // dropped without counting against `malformed`.
-            if (demand > 0.0) {
+            // A zero demand is a well-formed TNTP entry, not a parse failure —
+            // most trips files list every OD pair — so it is dropped without
+            // counting against `malformed`. A negative one or a NaN is kept for
+            // require_valid_demands to refuse: dropping it would solve a smaller
+            // instance without a word.
+            if (demand != 0.0) {
                 // 1-indexed -> 0-indexed, apply coefficient
                 commodities.push_back({.source = current_origin - 1,
                                        .sink = dest - 1,
@@ -304,6 +307,11 @@ static std::unique_ptr<std::istream> open_tntp(const std::string& path, std::str
 }
 
 Instance read_tntp(const std::string& net_path, const std::string& trips_path, double demand_coef) {
+    // An infinite one would turn every demand into 0, and a solve certify 0.
+    if (!(demand_coef > 0.0 && std::isfinite(demand_coef))) {
+        throw std::invalid_argument("the TNTP demand coefficient must be finite and above 0, not " +
+                                    std::to_string(demand_coef));
+    }
     uint32_t num_nodes = 0;
     std::vector<uint32_t> src;
     std::vector<uint32_t> dst;

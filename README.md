@@ -437,15 +437,16 @@ reports the steady-state pins — a stall-recovery certify solve transiently run
 crossover on the crossover-capable backends (HiGHS/COPT/MOSEK; see below).
 
 **HiPO errors are redone with simplex.** On a few LPs HiGHS's HiPO ends in an
-internal error (a NaN, met close to the optimum) although the LP is feasible,
-and the same LP fails the same way every time. The HiGHS backend then solves
-that one LP again with simplex, outside the regime above, and says so on stderr:
-one
-`[lp-fallback] backend=highs solve=K: …` line per such solve and a
+error: a NaN met close to the optimum of a feasible LP (which the same LP
+repeats every time), or a verdict it cannot settle. The HiGHS backend then
+solves that one LP again with simplex, outside the regime above, and says so on
+stderr: one `[lp-fallback] backend=highs solve=K: …` line per such solve and a
 `[lp-fallback] backend=highs total=N of M solves` line at the end, with nothing
 printed when N is 0. The banner still reads `method=hipo`.
 `scripts/benchmark_solvers.py` marks such a run `LP-FALLBACK` in the CSV's
-`detail` column: its time is not HiPO's alone.
+`detail` column: its time is not HiPO's alone. One case is not marked: on a
+certify solve (below) HiGHS itself finishes with simplex when HiPO stalls short
+of its tolerances.
 
 **HiGHS crossover-on-certify (stall recovery).** HiGHS uses the HiPO
 interior-point method with crossover **off** per iteration, so the bulk of CG is
@@ -573,8 +574,9 @@ any other name exits with `use --coef`.
 A file of either format is decompressed when its name ends in `.gz`.
 
 **A demand is finite and at least 0.** Any other is refused with exit code 1, in
-every mode. Lines of a TNTP file that cannot be read are skipped, with a warning
-on stderr that counts them.
+every mode, and so is a `--coef` that is not. A line of a TNTP net file or a
+pair of a trips file that cannot be read is skipped, with a warning on stderr
+that counts them; a trips pair of demand 0 is dropped without one.
 
 **Every sink must be reachable from its source.** A commodity with demand and no
 path makes the instance infeasible, and a solve refuses it with exit code 1
