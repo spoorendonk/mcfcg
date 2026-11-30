@@ -251,3 +251,18 @@ TEST_F(TntpTest, CommentNamingTheOriginColumnIsSkipped) {
     ASSERT_EQ(inst.commodities.size(), 2U);
     EXPECT_EQ(inst.commodities[0].source, 0U);
 }
+
+// A skipped token costs its own pair only, not the rest of its line.
+TEST_F(TntpTest, PairsAfterASkippedTokenAreRead) {
+    for (const char* head :
+         {"x : 8.0; 2 : 1.0; 3", "2 : 1.0; : 5.0; 3", "2 : 1 200.0; 3", "x : 8; 2 : 1.0; 3"}) {
+        const auto inst = read(head);
+        ASSERT_EQ(inst.commodities.size(), 3U) << head;
+        EXPECT_EQ(inst.commodities[1].sink, 2U) << head;
+        EXPECT_DOUBLE_EQ(inst.commodities[1].demand, 4.0) << head;
+    }
+}
+
+TEST_F(TntpTest, BadDestinationWithAGluedDemandIsAnError) {
+    EXPECT_TRUE(refuses("2 : 1.0; 4294967298 :8.0; 3", "Origin 1"));
+}

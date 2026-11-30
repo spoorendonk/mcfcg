@@ -151,14 +151,16 @@ static PairParse parse_od_pair(std::istringstream& iss, std::string& token, uint
     if (parsed == VertexParse::Malformed) {
         return PairParse::Malformed;
     }
-    std::string colon;
-    if (!(iss >> colon) || colon != ":") {
+    // Peek: without a ':' the next token may well start the next pair.
+    iss >> std::ws;
+    if (iss.peek() != ':') {
         return PairParse::Malformed;
     }
     if (parsed == VertexParse::Invalid) {
         return PairParse::BadVertex;
     }
-    if (!(iss >> token)) {
+    std::string colon;
+    if (!(iss >> colon) || colon != ":" || !(iss >> token)) {
         return PairParse::Malformed;
     }
     strip_trailing_semicolons(token);
