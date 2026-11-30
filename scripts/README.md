@@ -7,7 +7,8 @@
 Downloads CommaLab/UniPi benchmark instances into `data/commalab/`.
 These are the Grid and Planar instance families used in the paper.
 It skips a family whose directory exists, and both are committed. To refetch
-one in a clone, move `data/commalab/grid` (or `planar`) away first.
+one in a clone, move `data/commalab/grid` (or `planar`) away first, then put its
+`optimal.csv` back: the script does not fetch it.
 
 ### `prepare_intermodal.sh`
 
@@ -432,7 +433,10 @@ Prerequisites:
   mv data/commalab/*/*.mps.gz data/transportation/*.mps.gz data/intermodal/*.mps.gz data/mps/
   ```
 
-  They are gitignored (`*.mps.gz`) as derived data, not committed. The
+  This also writes the SUBWAY instances small enough for the writer, which are
+  not in the published set; leave them out of `data/mps` to reproduce it.
+
+  The dumps are gitignored (`*.mps.gz`) as derived data, not committed. The
   published set of 35 is about 26 GB, of which BUS-2632-0 is 16.8 and Sydney 4.9
   (`PROVENANCE.txt`).
 - Native solver binaries. HiGHS needs no setup: `cmake --build build` produces a

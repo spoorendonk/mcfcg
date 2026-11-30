@@ -333,7 +333,7 @@ find_package(Python3 COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)
     add_test(NAME Python.Scripts
         COMMAND ${Python3_EXECUTABLE} -m unittest discover
-                -s ${CMAKE_SOURCE_DIR}/test/python -p "*_test.py")
+                -s ${PROJECT_SOURCE_DIR}/test/python -p "*_test.py")
     # Python >= 3.12 exits 5 on an empty discovery, but 3.11 and older exit 0 --
     # a renamed file or a broken -p would pass having run nothing. Assert the
     # count too. TIMEOUT bounds the teardown paths, which wait on flush windows.
@@ -354,7 +354,7 @@ if(Python3_Interpreter_FOUND)
     list(JOIN _cli_solvers "," _cli_solvers)
     add_test(NAME CLI.EndToEnd
         COMMAND ${Python3_EXECUTABLE} -m unittest discover
-                -s ${CMAKE_SOURCE_DIR}/test/python -p cli_test.py)
+                -s ${PROJECT_SOURCE_DIR}/test/python -p cli_test.py)
     set_tests_properties(CLI.EndToEnd PROPERTIES
         ENVIRONMENT "MCFCG_CLI=$<TARGET_FILE:mcfcg_cli>;MCFCG_CLEAN=$<TARGET_FILE:mcfcg_clean>;MCFCG_CLI_SOLVERS=${_cli_solvers}"
         TIMEOUT 300
@@ -369,7 +369,7 @@ add_executable(mcfcg_integration_tests
 target_link_libraries(mcfcg_integration_tests PRIVATE mcfcg GTest::gtest_main)
 target_include_directories(mcfcg_integration_tests PRIVATE include)
 target_compile_definitions(mcfcg_integration_tests PRIVATE
-    MCFCG_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
+    MCFCG_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
 )
 gtest_discover_tests(mcfcg_integration_tests)
 

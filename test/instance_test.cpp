@@ -139,13 +139,26 @@ protected:
     std::string net = mcfcg::test::unique_test_path("tntp_net.tntp");
     std::string trips = mcfcg::test::unique_test_path("tntp_trips.tntp");
 
-    mcfcg::Instance read(const std::string& destination) {
+    // The origin line and the second arc's head are the caller's too.
+    mcfcg::Instance read(const std::string& destination, const std::string& origin = "Origin 1",
+                         const std::string& head = "3") {
         std::ofstream(net) << "<NUMBER OF NODES> 3\n<END OF METADATA>\n"
                               "~ init term capacity length fft b power speed toll type ;\n"
-                              "1 2 10 1 4 0.15 4 0 0 1 ;\n2 3 10 1 6 0.15 4 0 0 1 ;\n";
-        std::ofstream(trips) << "<END OF METADATA>\nOrigin 1\n"
-                             << destination << " : 8.0; 2 : 0.0;\n";
+                              "1 2 10 1 4 0.15 4 0 0 1 ;\n2 "
+                           << head << " 10 1 6 0.15 4 0 0 1 ;\n";
+        std::ofstream(trips) << "<END OF METADATA>\n"
+                             << origin << "\n"
+                             << destination << " : 8.0; 2 : 0.0;\n2 : 6.0;\n";
         return mcfcg::read_tntp(net, trips, 2.0);
+    }
+    bool refuses(const std::string& destination, const std::string& origin,
+                 const std::string& head = "3") {
+        try {
+            (void)read(destination, origin, head);
+        } catch (const std::runtime_error&) {
+            return true;
+        }
+        return false;
     }
     void TearDown() override {
         std::remove(net.c_str());
@@ -157,7 +170,7 @@ protected:
 
 TEST_F(TntpTest, ReadsFreeFlowCostAndDividedDemand) {
     const auto inst = read("3");
-    ASSERT_EQ(inst.commodities.size(), 1U);
+    ASSERT_EQ(inst.commodities.size(), 2U);
     EXPECT_EQ(inst.commodities[0].source, 0U);
     EXPECT_EQ(inst.commodities[0].sink, 2U);
     EXPECT_DOUBLE_EQ(inst.commodities[0].demand, 4.0);
@@ -167,7 +180,7 @@ TEST_F(TntpTest, ReadsFreeFlowCostAndDividedDemand) {
 
 // #62: 4294967298 wrapped to vertex 2 and the instance was solved as such.
 TEST_F(TntpTest, DestinationOutsideUint32IsAnError) {
-    for (const char* destination : {"4294967298", "99999999999999999999999", "-1"}) {
+    for (const char* destination : {"4294967298", "+4294967298", "99999999999999999999999", "-1"}) {
         try {
             (void)read(destination);
             ADD_FAILURE() << destination << " was accepted";
@@ -179,4 +192,55 @@ TEST_F(TntpTest, DestinationOutsideUint32IsAnError) {
             EXPECT_NE(error.find(trips), std::string::npos) << error;
         }
     }
+}
+
+TEST_F(TntpTest, SignedDestinationIsRead) {
+    const auto inst = read("+3");
+    ASSERT_EQ(inst.commodities.size(), 2U);
+    EXPECT_EQ(inst.commodities[0].sink, 2U);
+}
+
+// Not a vertex number: skipped with a warning, and the next line still read.
+TEST_F(TntpTest, DestinationThatIsNoIntegerIsSkipped) {
+    for (const char* destination : {"3.0", "-", "+", "+-3", "3x"}) {
+        const auto inst = read(destination);
+        ASSERT_EQ(inst.commodities.size(), 1U) << destination;
+        EXPECT_EQ(inst.commodities[0].sink, 1U) << destination;
+        EXPECT_DOUBLE_EQ(inst.commodities[0].demand, 3.0) << destination;
+    }
+}
+
+// Origin -4294967295 wrapped to vertex 1; origin 0 dropped its block.
+TEST_F(TntpTest, InvalidOriginIsAnError) {
+    EXPECT_EQ(read("3", "Origin  1 ;").commodities.size(), 2U);
+    for (const char* origin :
+         {"Origin -4294967295", "Origin 4294967297", "Origin 0", "Origin", "Origin x"}) {
+        EXPECT_TRUE(refuses("3", origin)) << origin;
+    }
+}
+
+TEST_F(TntpTest, ArcVertexOutsideTheGraphIsAnError) {
+    for (const char* head : {"0", "4", "-1", "4294967299"}) {
+        EXPECT_TRUE(refuses("2", "Origin 1", head)) << head;
+    }
+}
+
+// A 0-based file: every vertex is one too low, arcs and commodities alike. The
+// graph was built from the arcs unchecked, and crashed.
+TEST_F(InstanceTest, ZeroBasedFileIsAnError) {
+    std::ofstream(path) << "3\n2\n1\n0 1 1 10\n1 2 1 10\n0 2 1\n";
+    try {
+        (void)mcfcg::read_commalab(path);
+        ADD_FAILURE() << "accepted";
+    } catch (const std::runtime_error& e) {
+        const std::string error = e.what();
+        EXPECT_NE(error.find("arc 1 names vertex 0, but vertices are numbered from 1 to 3"),
+                  std::string::npos)
+            << error;
+    }
+}
+
+TEST_F(InstanceTest, ArcVertexBeyondTheGraphIsAnError) {
+    std::ofstream(path) << "4\n1\n1\n1 5 1 10\n1 2 1\n";
+    EXPECT_THROW((void)mcfcg::read_commalab(path), std::runtime_error);
 }

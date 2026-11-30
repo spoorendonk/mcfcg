@@ -409,11 +409,11 @@ CGResult solve_cg(const Instance& inst, const CGParams& params, GetDuals get_pri
         // certify attempt latched in the pricing-exhausted branch above.
         tried_certify = false;
 
-        result.total_columns = master.num_columns();
         finish_iter(obj, num_new_caps, num_active_slacks, added, false, purged, num_purged);
     }
 
     timer.stop(TimerCat::Total);
+    result.total_columns = master.num_columns();
 
     // Report the best UB captured inside the loop.  best_ub is a certified
     // MCF-feasible UB (set only on a slack-free iteration).  If the loop exited

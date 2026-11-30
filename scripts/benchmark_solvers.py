@@ -417,6 +417,10 @@ def parse_iteration_table(log_text):
     loop hit the optimality gap and returned without calling add_columns
     (cg_loop.h). Those are reported as `added_col` with `col_committed=False`,
     so a "columns generated" total can exclude them instead of overcounting.
+
+    The table ends at the summary line or, in a killed run, the STDOUT marker.
+    Other lines in between are skipped: --verbose-solver puts the LP backend's
+    log on the same stream.
     """
     lines = log_text.splitlines()
     header_idx, names = None, None
@@ -431,8 +435,10 @@ def parse_iteration_table(log_text):
     rows = []
     for line in lines[header_idx + 1:]:
         toks = line.split()
+        if toks[:2] in (["CG", "optimal"], ["CG", "stopped"]) or line == STDOUT_MARKER:
+            break
         if len(toks) != len(names) or not toks[0].isdigit():
-            break  # end of table (summary line, blank, or the STDOUT marker)
+            continue  # the backend's own log, under --verbose-solver
         rec, committed = {}, True
         for name, tok in zip(names, toks):
             if name == "added_col" and tok.startswith("*"):

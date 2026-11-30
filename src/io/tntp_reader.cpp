@@ -10,9 +10,27 @@
 
 #include "mcfcg/graph/static_digraph_builder.h"
 #include "mcfcg/instance.h"
+#include "mcfcg/io/arc_check.h"
 #include "mcfcg/io/gz_util.h"
 
 namespace mcfcg {
+
+// `OutOfRange` is an integer no uint32_t holds, kept apart from a token that is
+// no integer at all: reading it modulo 2^32 would name some other vertex.
+enum class VertexParse : uint8_t { Ok, Malformed, OutOfRange };
+
+// Read a vertex number: the whole token, an optional sign and digits. The value
+// is as written, so 1-based.
+static VertexParse parse_vertex(const std::string& token, uint32_t& vertex) {
+    const bool negative = token.starts_with('-');
+    const char* const begin = token.data() + (negative || token.starts_with('+') ? 1 : 0);
+    const char* const end = token.data() + token.size();
+    const auto [ptr, error] = std::from_chars(begin, end, vertex);
+    if (error == std::errc::invalid_argument || ptr != end) {
+        return VertexParse::Malformed;
+    }
+    return negative || error != std::errc{} ? VertexParse::OutOfRange : VertexParse::Ok;
+}
 
 // Read the metadata block of *_net.tntp up to and including <END OF METADATA>;
 // returns <NUMBER OF NODES>, or 0 when absent.
@@ -68,12 +86,24 @@ static void parse_net(std::istream& file, const std::string& path, uint32_t& num
         // Parse arc line: init_node term_node capacity length free_flow_time
         // ...;
         std::istringstream iss(line);
-        uint32_t s;
-        uint32_t t;
+        std::string from;
+        std::string to;
         double cap;
         double length;
         double fft;
-        if (!(iss >> s >> t >> cap >> length >> fft)) {
+        if (!(iss >> from >> to >> cap >> length >> fft)) {
+            continue;
+        }
+        uint32_t s = 0;
+        uint32_t t = 0;
+        const VertexParse from_parse = parse_vertex(from, s);
+        const VertexParse to_parse = parse_vertex(to, t);
+        if (from_parse == VertexParse::OutOfRange || to_parse == VertexParse::OutOfRange) {
+            std::string message = "Invalid arc vertex in line '";
+            message.append(line).append("' in: ").append(path);
+            throw std::runtime_error(message);
+        }
+        if (from_parse != VertexParse::Ok || to_parse != VertexParse::Ok) {
             continue;
         }
 
@@ -116,15 +146,13 @@ static PairParse parse_od_pair(std::istringstream& iss, std::string& token, uint
     if (token.empty()) {
         return PairParse::Separator;
     }
-    if (token.front() == '-') {
-        return PairParse::BadVertex;
-    }
-    const std::errc error = std::from_chars(token.data(), token.data() + token.size(), dest).ec;
-    if (error == std::errc::result_out_of_range) {
-        return PairParse::BadVertex;
-    }
-    if (error != std::errc{}) {
-        return PairParse::Malformed;
+    switch (parse_vertex(token, dest)) {
+        case VertexParse::OutOfRange:
+            return PairParse::BadVertex;
+        case VertexParse::Malformed:
+            return PairParse::Malformed;
+        case VertexParse::Ok:
+            break;
     }
     if (!(iss >> token) || token != ":") {
         return PairParse::Malformed;
@@ -152,6 +180,22 @@ static PairParse parse_od_pair(std::istringstream& iss, std::string& token, uint
     throw std::runtime_error(message);
 }
 
+// The vertex of an "Origin N" line, 1-based. Anything else is an error: without
+// its origin, the whole block that follows would be dropped.
+static uint32_t parse_origin(const std::string& line, const std::string& path) {
+    std::istringstream iss(line.substr(line.find("Origin") + 6));
+    std::string token;
+    iss >> token;
+    strip_trailing_semicolons(token);
+    uint32_t origin = 0;
+    if (parse_vertex(token, origin) != VertexParse::Ok || origin == 0) {
+        std::string message = "Invalid origin vertex '";
+        message.append(token).append("' in: ").append(path);
+        throw std::runtime_error(message);
+    }
+    return origin;
+}
+
 // Parse *_trips.tntp: skip metadata, read Origin blocks with dest:demand pairs.
 //
 // `malformed` counts tokens inside an Origin block that did not parse as a
@@ -177,8 +221,7 @@ static void parse_trips(std::istream& file, const std::string& path, double dema
 
         // Check for "Origin N"
         if (line.contains("Origin")) {
-            std::istringstream iss(line.substr(line.find("Origin") + 6));
-            iss >> current_origin;
+            current_origin = parse_origin(line, path);
             continue;
         }
 
@@ -265,6 +308,7 @@ Instance read_tntp(const std::string& net_path, const std::string& trips_path, d
 
     static_digraph_builder<double, double> builder(num_nodes);
     for (size_t i = 0; i < src.size(); ++i) {
+        require_valid_arc(src[i], dst[i], num_nodes, i + 1, net_path);
         builder.add_arc(src[i], dst[i], arc_cost[i], arc_cap[i]);
     }
     auto [graph, cost_map, cap_map] = builder.build();

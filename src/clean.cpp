@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <exception>
+#include <filesystem>
 #include <string>
 #include <utility>
 #include <vector>
@@ -31,13 +32,10 @@ int run_clean(int argc, char* argv[]) {
     }
 
     if (output_path.empty()) {
-        // Default: input stem + "_cleaned.txt"
-        auto dot = input_path.rfind('.');
-        if (dot != std::string::npos) {
-            output_path = input_path.substr(0, dot) + "_cleaned.txt";
-        } else {
-            output_path = input_path + "_cleaned.txt";
-        }
+        // Default: input stem + "_cleaned.txt", beside the input.
+        std::filesystem::path path = input_path;
+        path.replace_filename(path.stem().string() + "_cleaned.txt");
+        output_path = path.string();
     }
 
     auto inst = mcfcg::read_commalab(input_path);

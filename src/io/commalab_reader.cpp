@@ -7,6 +7,7 @@
 
 #include "mcfcg/graph/static_digraph_builder.h"
 #include "mcfcg/instance.h"
+#include "mcfcg/io/arc_check.h"
 #include "mcfcg/io/gz_util.h"
 #include "mcfcg/util/limits.h"
 
@@ -71,7 +72,9 @@ static Instance parse_commalab(std::istream& file, const std::string& path) {
 
     // Build graph
     static_digraph_builder<double, double> builder(num_vertices);
+    size_t arc_number = 0;
     for (auto& a : arc_data) {
+        require_valid_arc(a.src, a.dst, num_vertices, ++arc_number, path);
         builder.add_arc(a.src, a.dst, a.cost, a.cap);
     }
     auto [graph, cost_map, cap_map] = builder.build();

@@ -355,6 +355,8 @@ int run_cli(int argc, char* argv[]) {
     } else {
         inst = mcfcg::read_commalab(instance_path);
     }
+    // Every mode below indexes by the endpoints, --write-mps unchecked.
+    mcfcg::require_valid_endpoints(inst);
 
     std::fprintf(stderr,
                  "Instance: %u vertices, %u arcs, %zu commodities, "

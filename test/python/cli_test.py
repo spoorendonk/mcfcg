@@ -24,10 +24,15 @@ import io
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(REPO, "scripts"))
+
+import benchmark_solvers as bs  # noqa: E402
+
 CLI = os.environ.get("MCFCG_CLI", "")
 CLEAN = os.environ.get("MCFCG_CLEAN", "")
 SOLVERS = [s for s in os.environ.get("MCFCG_CLI_SOLVERS", "highs").split(",") if s]
@@ -131,6 +136,11 @@ class SolveTest(CliTestCase):
             with self.subTest(solver=solver):
                 row, stderr = self.solve(GRID1, "--solver", solver, "--verbose-solver")
                 self.assertEqual(row["optimal"], "1")
+                # The backend's log shares stderr with the iteration table,
+                # which the benchmark scripts read back.
+                table = bs.parse_iteration_table(stderr)
+                self.assertEqual([r["iteration"] for r in table],
+                                 list(range(1, int(row["iterations"]) + 1)))
                 if solver == "highs":
                     self.assertIn("Running HiPO", stderr)
 
@@ -138,6 +148,11 @@ class SolveTest(CliTestCase):
         row, _ = self.solve(GRID1, "--max-iters", "1")
         self.assertEqual(row["iterations"], "1")
         self.assertEqual(row["optimal"], "0")
+
+    def test_a_run_stopped_before_its_first_iteration_counts_the_seed_columns(self):
+        row, _ = self.solve(GRID1, "--max-iters", "0")
+        self.assertEqual(row["optimal"], "0")
+        self.assertGreater(int(row["columns"]), 0)
 
 
 class StatsAndMpsTest(CliTestCase):
@@ -204,6 +219,23 @@ class ErrorTest(CliTestCase):
                     self.assertIn("mcfcg_clean", proc.stderr)
                     self.assertEqual(proc.stdout, "", "no row for a refused instance")
 
+    def test_vertex_outside_the_graph_is_an_error_in_every_mode(self):
+        zero_based = "3\n2\n1\n0 1 1 10\n1 2 1 10\n0 2 1\n"
+        bad_commodity = DISCONNECTED.replace("1 4 2\n", "2147483648 3 5\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = os.path.join(tmp, "bad.txt")
+            mps = os.path.join(tmp, "bad.mps")
+            for text in (zero_based, bad_commodity):
+                with open(bad, "w") as f:
+                    f.write(text)
+                for args in ((), ("--stats-only",), ("--write-mps", mps)):
+                    with self.subTest(text=text, args=args):
+                        proc = run(CLI, bad, *args)
+                        self.assertEqual(proc.returncode, 1, proc.stderr)
+                        self.assertIn("error: invalid instance", proc.stderr)
+                        self.assertEqual(proc.stdout, "")
+                        self.assertFalse(os.path.exists(mps))
+
     def test_unknown_formulation_is_an_error(self):
         proc = run(CLI, GRID1, "--formulation", "arc")
         self.assertEqual(proc.returncode, 1)
@@ -255,6 +287,17 @@ class CleanTest(CliTestCase):
             proc = run(CLEAN, dirty)
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertTrue(os.path.isfile(os.path.join(tmp, "dirty_cleaned.txt")))
+
+    def test_clean_default_output_ignores_a_dot_in_the_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = os.path.join(tmp, "a.b")
+            os.mkdir(directory)
+            plain = os.path.join(directory, "plain")
+            with open(plain, "w") as f:
+                f.write(DISCONNECTED)
+            proc = run(CLEAN, plain)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertTrue(os.path.isfile(plain + "_cleaned.txt"))
 
 
 class HelpTest(CliTestCase):

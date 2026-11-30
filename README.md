@@ -423,8 +423,9 @@ a second install shows up here instead of being silently misreported.
 and, for the v0.1.0 results built on HiGHS 1.15.1, the local HiPO patch (gone
 since v1.16.0, which carries the upstream fix).
 
-The tolerance is each vendor's own feasibility tolerance, plus its relative gap
-tolerance where it has one (MOSEK and cuOpt set it too). `exec=GPU` for COPT is
+The tolerance is each vendor's primal and dual feasibility tolerance. MOSEK and
+cuOpt get it as their relative gap tolerance too; HiGHS and COPT keep their own
+default there. `exec=GPU` for COPT is
 what `--copt-gpu-mode` asked for, also on a machine without a GPU, and a backend
 on the GPU prints `threads=n/a(GPU)`. The environment variable
 `MCFCG_HIGHS_SOLVER` (`simplex`, `ipm`, `hipo` or `pdlp`; default `hipo`)
@@ -561,7 +562,8 @@ any other name exits with `use --coef`.
 A file of either format is decompressed when its name ends in `.gz`.
 
 **Every sink must be reachable from its source.** A commodity with demand and no
-path makes the instance infeasible, and the CLI refuses it with exit code 1.
+path makes the instance infeasible, and a solve refuses it with exit code 1
+(`--stats-only` and `--write-mps` do not look for paths).
 `mcfcg_clean` writes a copy of a CommaLab instance (it does not read TNTP)
 without the unreachable commodities:
 
