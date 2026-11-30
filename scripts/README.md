@@ -6,6 +6,8 @@
 
 Downloads CommaLab/UniPi benchmark instances into `data/commalab/`.
 These are the Grid and Planar instance families used in the paper.
+It skips a family whose directory exists, and both are committed. To refetch
+one in a clone, move `data/commalab/grid` (or `planar`) away first.
 
 ### `prepare_intermodal.sh`
 
@@ -17,7 +19,14 @@ End-to-end pipeline for intermodal instances (SUBWAY, BUS, SBT families):
 4. Cleans instances with `mcfcg_clean` (removes unreachable commodities)
 
 **Prerequisites:** Python 3 with networkx, pandas, numpy, geopandas, shapely, lxml.
+`git lfs`, for step 2: the two XML files (113 MB and 42 MB) are LFS objects. If
+upstream's LFS quota is used up, the script names the files to place by hand.
 Build `mcfcg_clean` first: `cmake --build build -j$(nproc)`
+
+Every step skips what is already there: the clone, a raw instance in
+`data/intermodal/raw/`, and the cleaning of an instance whose `.txt.gz` exists
+in `data/intermodal/`. The `.txt.gz` files are committed, so move them out of
+`data/intermodal/` first to regenerate them.
 
 ### `generate_instances.py`
 
@@ -60,9 +69,12 @@ Each city has a demand coefficient used to scale raw OD demands:
 Pass TNTP files to the CLI (plain or gzipped):
 ```
 ./build/mcfcg_cli data/transportation/Winnipeg_net.tntp.gz
-./build/mcfcg_cli path/to/CityName_net.tntp
+./build/mcfcg_cli path/to/OtherCity_net.tntp --coef 1
 ```
-The CLI auto-detects the format, derives the trips path, and looks up the coefficient.
+The CLI recognises the format by the `_net.tntp[.gz]` suffix and derives the
+trips path. The coefficient divides every demand; it is looked up by the file
+name up to the first `_`, for the nine cities above only, so any other name
+needs `--coef`.
 
 ## Reproducing the Benchmark
 
@@ -410,8 +422,19 @@ python3 scripts/benchmark_mps.py --min-gz-bytes 4e8   # ONLY the giants (separat
 
 Prerequisites:
 
-- The `.mps.gz` dumps must exist — regenerable via `scripts/write_mps.sh`; they are
-  gitignored (`*.mps.gz`, ~5.6 GB) as derived/downloadable data, not committed.
+- The `.mps.gz` dumps must exist in `data/mps` (or the directory given with
+  `--mps-dir`), or the script aborts. `scripts/write_mps.sh` writes each one next
+  to its instance, so move them there:
+
+  ```bash
+  scripts/write_mps.sh
+  mkdir -p data/mps
+  mv data/commalab/*/*.mps.gz data/transportation/*.mps.gz data/intermodal/*.mps.gz data/mps/
+  ```
+
+  They are gitignored (`*.mps.gz`) as derived data, not committed. The
+  published set of 35 is about 26 GB, of which BUS-2632-0 is 16.8 and Sydney 4.9
+  (`PROVENANCE.txt`).
 - Native solver binaries. HiGHS needs no setup: `cmake --build build` produces a
   HiPO-capable `build/bin/highs` (same patched source and
   `-DBUILD_SHARED_EXTRAS_LIB=OFF` as the linked library), which is the default —

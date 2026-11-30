@@ -85,9 +85,10 @@ tree column aggregates demand-weighted arc flow over those paths.
 ## Algorithm
 
 Dantzig-Wolfe column generation. The restricted master starts with
-demand/convexity rows and slacks sized by
-$\min(\lvert\text{structural rows}\rvert, \lvert\text{capacitated arcs}\rvert)$;
-capacity rows are added lazily on violation. Each iteration solves the
+demand/convexity rows; capacity rows are added lazily on violation. Slacks go
+on whichever side is smaller, the structural rows or the capacitated arcs: in
+the first case every demand/convexity row gets one at the start, in the second
+(`EdgeRows`) each capacity row brings its own when it is added. Each iteration solves the
 LP once, separates violated capacity cuts, prices columns against the
 captured duals, and commits what survived.
 
@@ -96,7 +97,7 @@ $$
 \textbf{Algorithm 1 } \textsf{SolveCG}(G, K, \text{params}) \\
 \hline
 \textsf{master.init}();\ \textsf{pricer.init}() \\
-\textbf{if } \text{warm-start} \textbf{ then seed master: one column per source, priced at } \pi = +\infty \\
+\textbf{if } \text{warm-start} \textbf{ then seed master: one column per structural row, priced at } \pi = +\infty \\
 UB \leftarrow +\infty,\ LB \leftarrow -\infty \\
 \textbf{for } it = 1, \ldots, it_{\max} \textbf{ do} \\
 \quad (\pi, \mu,\ \mathit{obj}) \leftarrow \textsf{master.solveAndReadDuals}() \qquad \triangleright \text{duals read BEFORE any mutation} \\
@@ -207,12 +208,22 @@ $$
 | `+col`, `-col` | columns added / purged this iteration (`*N` = produced but not committed on gap exit) |
 | `+cut`, `-cut` | capacity rows added / purged this iteration |
 | `t_LP`, `t_PR`, `t_SP`, `t_Tot` | per-iter seconds (LP, pricing, separation, total) |
+| `t_acc` | seconds accumulated over the iterations so far |
+
+A `CG optimal` or `CG stopped` line ends the log with the iteration count, the
+final `UB`, `LB` and gap, and the time totals; `stopped` means not certified
+(iteration cap, time limit, or an LP the backend could not solve). The CLI then
+prints `[bounded-pricing] enabled=… fired=… priced=… rate=…`: how many of the
+source pricings `--bounded-pricing` cut short (`fired` is 0 when it is off).
 
 ## Build
 
-Requires C++23, CMake 3.21+, zlib and a BLAS (OpenBLAS: `libopenblas-dev` on
-Debian/Ubuntu), which HiGHS' interior-point solver needs.  HiGHS itself ships
-as a FetchContent dependency — no external install needed.
+Requires a C++23 compiler (it is built with GCC 15, with Apple clang 21, and
+weekly with the default compiler of Ubuntu 24.04), CMake 3.21+, zlib and a BLAS, which HiGHS' interior-point solver needs: `zlib1g-dev` and
+`libopenblas-dev` on Debian/Ubuntu. Configuring downloads HiGHS and GoogleTest
+from GitHub (FetchContent); nothing else needs installing. It also sets this
+checkout's `core.hooksPath` to `.githooks` ([Git hooks](#git-hooks)) unless
+`-DMCFCG_INSTALL_GIT_HOOKS=OFF` is given.
 
 To push, also run `uv sync` once per checkout: it installs clang-format and
 clang-tidy **22.1.8** (pinned in `pyproject.toml`) and the documentation
@@ -221,9 +232,63 @@ site's Sphinx build into `.venv`. The pre-push gate configures with
 system clang-tidy on PATH, and on a `.venv` without the docs build.
 
 ```bash
-cmake -B build -DCMAKE_INSTALL_MESSAGE=LAZY
+cmake -B build
 cmake --build build -j$(nproc)
 ```
+
+There is no install step: run the binaries from `build/`. mcfcg is a C++
+library and two command-line tools. There is no Python package: `uv sync`
+installs development tools only, and `scripts/` are plain Python scripts.
+
+### Use it from C++
+
+The library is consumed as source, by `add_subdirectory` or FetchContent, as
+the CMake target `mcfcg`; there is no `install()` and no exported package. The
+target carries C++23 and HiGHS with it:
+
+```cmake
+cmake_minimum_required(VERSION 3.21)
+project(app LANGUAGES C CXX)   # C is needed by HiGHS
+
+include(FetchContent)
+set(MCFCG_INSTALL_GIT_HOOKS OFF)
+FetchContent_Declare(mcfcg
+    GIT_REPOSITORY https://github.com/spoorendonk/mcfcg.git
+    GIT_TAG main)              # or, to pin one tree, a release tag after v0.1.0
+FetchContent_MakeAvailable(mcfcg)
+
+add_executable(app main.cpp)
+target_link_libraries(app PRIVATE mcfcg)
+```
+
+```cpp
+#include <cstdio>
+#include <exception>
+
+#include "mcfcg/cg/path_cg.h"   // solve_path_cg
+#include "mcfcg/cg/tree_cg.h"   // solve_tree_cg
+#include "mcfcg/instance.h"     // read_commalab, read_tntp
+
+int main(int argc, char** argv) {
+    if (argc != 2) {
+        return 2;
+    }
+    try {
+        const mcfcg::Instance inst = mcfcg::read_commalab(argv[1]);
+        const mcfcg::CGResult result = mcfcg::solve_tree_cg(inst, {.time_limit_seconds = 60.0});
+        std::printf("%s objective %.6f, lower bound %.6f\n",
+                    result.optimal ? "optimal," : "not certified,", result.objective,
+                    result.lower_bound);
+    } catch (const std::exception& e) {   // unreadable or infeasible instance
+        std::fprintf(stderr, "error: %s\n", e.what());
+        return 1;
+    }
+}
+```
+
+`solve_path_cg` takes the same arguments. As a subproject mcfcg also builds its
+own command-line tools and tests, so build your target by name
+(`cmake --build build --target app`) to skip them.
 
 ### macOS
 
@@ -250,11 +315,13 @@ a fresh worktree, so ccache only speeds that build up when a user-level ccache
 
 - **No GPU.** cuOpt needs CUDA, so leave `MCFCG_USE_CUOPT` off; it is off by
   default. `--solver cuopt` then exits with `cuOpt not available`.
-- **`Python.Scripts` reports four skips.** Two `timeout_memory_test` classes (the
+- **`Python.Scripts` skips two more test classes.** Two in `timeout_memory_test` (the
   harness-timeout RSS test and `PgidMembersTest`) need Linux `/proc`, which
-  the benchmark harness scans for process groups. The two committed-round
-  checks in `analyze_bounded_pricing_ablation_test` skip in every fresh clone,
-  Linux included, because the raw ablation logs are gitignored.
+  the benchmark harness scans for process groups. On any platform the
+  `cli_test` classes skip there too (they run as `CLI.EndToEnd`), and in a fresh
+  clone the two committed-round checks in
+  `analyze_bounded_pricing_ablation_test`, because the raw ablation logs are
+  gitignored.
 - **The benchmark scripts are Linux-only.** They run every solve under
   `/usr/bin/time -f %M`. That needs GNU time, but on macOS the file is BSD
   `time`, which rejects `-f`, so every benchmark cell fails.
@@ -356,6 +423,13 @@ a second install shows up here instead of being silently misreported.
 and, for the v0.1.0 results built on HiGHS 1.15.1, the local HiPO patch (gone
 since v1.16.0, which carries the upstream fix).
 
+The tolerance is each vendor's own feasibility tolerance, plus its relative gap
+tolerance where it has one (MOSEK and cuOpt set it too). `exec=GPU` for COPT is
+what `--copt-gpu-mode` asked for, also on a machine without a GPU, and a backend
+on the GPU prints `threads=n/a(GPU)`. The environment variable
+`MCFCG_HIGHS_SOLVER` (`simplex`, `ipm`, `hipo` or `pdlp`; default `hipo`)
+selects another HiGHS method.
+
 `threads=auto(N)` reports the backend's effective thread count (`N` = hardware
 concurrency when the backend auto-selects); `exec` is CPU or GPU. The banner
 reports the steady-state pins — a stall-recovery certify solve transiently runs
@@ -411,27 +485,48 @@ uv run --only-group docs sphinx-build -W -b html docs build/docs/html
 |--------|---------|---------|
 | `--formulation path\|tree` | `path` | Decomposition to use |
 | `--max-iters N`           | 10000 | CG iteration cap |
-| `--trips PATH`            | auto  | TNTP trips file (auto-detected from net path) |
-| `--coef N`                | auto  | TNTP demand coefficient (auto per city) |
+| `--trips PATH`            | auto  | TNTP trips file; by default the net path with `_net` replaced by `_trips` |
+| `--coef N`                | auto  | TNTP demand coefficient: every demand is divided by it. By default the one of the city the file is named after, known for nine cities only (`0` = this default) |
 | `--threads N`             | 0     | Pricing threads (`0` = hardware concurrency, `1` = serial) |
-| `--batch-size N`          | 0     | Sources priced per batch (`0` = all) |
+| `--batch-size N`          | 0     | Sources priced per batch. `0` = all, except under `--strategy pricer-heavy`: max(threads, sources/4) there when there are more sources than pricing threads |
 | `--solver NAME`           | highs | LP backend: `highs`, `cuopt`, `copt`, `mosek` |
 | `--copt-gpu-mode N`       | 2     | COPT barrier execution: `0` = CPU, `1`/`2` = GPU (default 2). Only affects `--solver copt`. |
 | `--write-mps PATH`        | —     | Write the compact source-based LP as MPS (gzipped if `PATH` ends in `.gz`) and exit without solving |
-| `--verbose-solver`        | off   | Enable the LP backend's own log output |
-| `--stats-only`            | off   | Print the instance's cost scale and slack-cost ceiling for the chosen `--solver` as CSV and exit without solving |
-| `--col-age-limit N`       | 5     | Purge columns after N idle iters (`0` disables) |
+| `--verbose-solver`        | off   | Enable the LP backend's own log output, on stderr |
+| `--stats-only`            | off   | Print the instance's cost scale and slack-cost ceiling for the chosen `--solver` as CSV and exit without solving (columns below) |
+| `--col-age-limit N`       | 5     | Purge columns after N idle iters (`0` disables). Ignored under `--strategy pricer-heavy`, which never purges columns |
 | `--row-inactivity N`      | 5     | Purge cap rows after N idle iters (`0` disables) |
 | `--neg-rc-tol X`          | -1e-3 | Reduced-cost acceptance threshold |
-| `--time-limit S`          | 0     | Wall-clock budget in seconds (`0` = off); stops at the next iteration and reports the best UB/LB |
+| `--time-limit S`          | 0     | Wall-clock budget in seconds (`0` = off); stops at the next iteration and prints the result row with `optimal` = 0 |
 | `--strategy S`            | pricer-light | `pricer-light` or `pricer-heavy` preset |
 | `--bounded-pricing`       | off   | Stop each source's A* once the duals prove no improving column remains |
 | `-h`, `--help`            |       | Print the options and exit |
 
-A solve prints one CSV header and one row on stdout (`instance, formulation,
-iterations, columns, objective, lower_bound, optimal, time, time_lp,
-time_pricing, time_separation`); the iteration log and banners go to stderr.
-`lower_bound` is empty when no iteration priced every source.
+A solve prints one CSV header and one row on stdout; everything else (iteration
+log, banners, the LP backend's log) goes to stderr. The columns:
+
+| Column | Meaning |
+|--------|---------|
+| `instance`, `formulation` | as given on the command line |
+| `iterations`, `columns` | CG iterations run, columns in the master at the end |
+| `objective` | with `optimal` = 1 the optimal value (to the solver's tolerances: a relative gap below 1e-4, or pricing exhausted). With `optimal` = 0 the best feasible value found, or, when none was found, the Lagrangian **lower bound**, which is `-inf` if there is none of those either |
+| `lower_bound` | best Lagrangian lower bound; empty when no iteration priced every source |
+| `optimal` | `1` if the objective is certified, else `0` (time limit, iteration cap, or an LP the backend could not solve) |
+| `time`, `time_lp`, `time_pricing`, `time_separation` | seconds, total and per part |
+
+There is no upper-bound column: with `optimal` = 0 an `objective` equal to
+`lower_bound` is a bound, not a solution.
+
+**Exit codes.** `0` after any completed run, `optimal` = 0 included, so a script
+must test the `optimal` column. `1` for a usage error, an unreadable or invalid
+instance (also a commodity with no path, below), an unknown solver or TNTP city,
+a backend that was not compiled in, or an error the backend raised; stdout then
+has no result row.
+
+`--stats-only` prints the instance sizes and cost scale, the slack-cost ceiling
+with the bound it is clamped from (`slack_cost_upper_bound`), where the slacks
+go (`slack_mode`), and the dimensions of the LP that `--write-mps` writes
+(`source_lp_cols`, `source_lp_rows`, `source_lp_nnz`).
 
 ```bash
 # CommaLab format
@@ -443,6 +538,40 @@ time_pricing, time_separation`); the iteration log and banners go to stderr.
 # Tree formulation
 ./build/mcfcg_cli data/commalab/grid/grid1 --formulation tree
 ```
+
+### Input files
+
+**CommaLab**, the default format: whitespace-separated numbers, vertices
+numbered from 1. Three counts, then one line per arc, then one per commodity:
+
+```
+<vertices>
+<arcs>
+<commodities>
+<from> <to> <cost> <capacity>        one per arc; capacity < 0: uncapacitated
+<source> <sink> <demand>             one per commodity
+```
+
+**TNTP**, recognised by a file name ending in `_net.tntp` or `_net.tntp.gz`; the
+matching `_trips` file holds the demands. The arc cost is the `free_flow_time`
+column. Demands are divided by a coefficient that is built in for the nine
+cities in `scripts/README.md`, looked up by the file name up to its first `_`;
+any other name exits with `use --coef`.
+
+A file of either format is decompressed when its name ends in `.gz`.
+
+**Every sink must be reachable from its source.** A commodity with demand and no
+path makes the instance infeasible, and the CLI refuses it with exit code 1.
+`mcfcg_clean` writes a copy of a CommaLab instance (it does not read TNTP)
+without the unreachable commodities:
+
+```bash
+./build/mcfcg_clean instance.txt                  # writes instance_cleaned.txt
+./build/mcfcg_clean instance.txt --output out.txt
+```
+
+It writes plain text. Name the output yourself for a `.gz` input: only the last
+extension is replaced, so `x.txt.gz` becomes `x.txt_cleaned.txt`.
 
 ## Instance data
 
@@ -458,9 +587,11 @@ Four instance families from public sources:
 Every instance of all four families is committed to this repository, so
 reproducing any published row needs no download step. Three of the four can
 also be re-derived from their original sources rather than taken on trust:
-`scripts/download_commalab.sh` refetches grid and planar, and
-`scripts/prepare_intermodal.sh` regenerates the intermodal instances end to
-end. The transportation instances have no fetch script — the committed
+`scripts/download_commalab.sh` fetches grid and planar, and
+`scripts/prepare_intermodal.sh` generates the intermodal instances (it needs
+`git lfs`). Both skip what is already there, so in a clone, where the data is
+committed, move the committed copies out of the way first
+([how](scripts/README.md#instance-preparation)). The transportation instances have no fetch script — the committed
 `.tntp.gz` files came from the linked TransportationNetworks repository
 unmodified, and the CLI applies the per-city demand coefficient at read time
 (the coefficients are tabulated in `scripts/README.md`).
