@@ -1,3 +1,5 @@
+#include <unistd.h>
+
 #include <algorithm>
 #include <array>
 #include <cerrno>
@@ -79,20 +81,23 @@ static void print_usage(std::FILE* out) {
         "  --trips PATH             TNTP trips file\n"
         "  --coef N                 TNTP demand coefficient\n"
         "  --threads N              Number of pricing threads (default: 0=auto, 1=serial)\n"
-        "  --batch-size N           Pricing batch size (0=all)\n"
+        "  --batch-size N           Pricing batch size (default: 0 = all sources, or\n"
+        "                           partial pricing under pricer-heavy)\n"
         "  --solver NAME            LP solver: highs (default), copt, cuopt, mosek\n"
         "  --copt-gpu-mode N        COPT barrier execution: 0=CPU, 1/2=GPU (default: 2).\n"
         "                           Only affects --solver copt.\n"
         "  --write-mps PATH         Write the compact source-based LP as MPS to\n"
         "                           PATH (gz if .gz) and exit; does not solve.\n"
-        "  --verbose-solver         Enable LP solver's own log output\n"
+        "  --verbose-solver         Enable LP solver's own log output (on stderr)\n"
         "  --stats-only             Print instance cost-scale + slack-ceiling stats\n"
         "                           (CSV) for the chosen --solver and exit; no solve.\n"
-        "  --col-age-limit N        Purge columns after N idle iters (default: 5, 0=off)\n"
+        "  --col-age-limit N        Purge columns after N idle iters (default: 5, 0=off;\n"
+        "                           always off under pricer-heavy)\n"
         "  --row-inactivity N       Purge cap rows after N idle iters (default: 5, 0=off)\n"
         "  --neg-rc-tol X           Reduced cost tolerance (default: -1e-3)\n"
         "  --time-limit S           Wall-clock budget in seconds (0=off); stops the CG\n"
-        "                           loop at the next iter and reports best UB/LB.\n"
+        "                           loop at the next iter and prints the row with\n"
+        "                           optimal=0.\n"
         "  --strategy S             pricer-light (default) or pricer-heavy\n"
         "  --bounded-pricing        Stop each source's A* once the duals prove no\n"
         "                           improving column remains (default: off)\n"
@@ -146,6 +151,36 @@ static bool configure_solver(const std::string& solver, bool verbose_solver, int
 }
 
 namespace {
+
+// While alive, whatever the process writes to stdout goes to stderr. Stdout
+// carries the result CSV alone, and the LP backends log there (HiGHS with
+// --verbose-solver), each in its own way: redirecting the descriptor covers
+// them all. Declare it before the solver it covers, so that one is destroyed
+// first.
+class StdoutToStderr {
+public:
+    StdoutToStderr() {
+        std::fflush(stdout);
+        _saved = dup(STDOUT_FILENO);
+        if (_saved >= 0) {
+            dup2(STDERR_FILENO, STDOUT_FILENO);
+        }
+    }
+    ~StdoutToStderr() {
+        if (_saved >= 0) {
+            std::fflush(stdout);
+            dup2(_saved, STDOUT_FILENO);
+            close(_saved);
+        }
+    }
+    StdoutToStderr(const StdoutToStderr&) = delete;
+    StdoutToStderr& operator=(const StdoutToStderr&) = delete;
+    StdoutToStderr(StdoutToStderr&&) = delete;
+    StdoutToStderr& operator=(StdoutToStderr&&) = delete;
+
+private:
+    int _saved = -1;
+};
 
 // Numeric option values, parsed whole: junk, a trailing suffix or an
 // out-of-range value is an error naming the option, where atoi/atof would
@@ -239,6 +274,11 @@ int run_cli(int argc, char* argv[]) {
         }
         if (std::strcmp(argv[i], "--formulation") == 0) {
             formulation = argv[++i];
+            if (formulation != "path" && formulation != "tree") {
+                std::fprintf(stderr, "Unknown formulation: %s. Valid: path, tree\n",
+                             formulation.c_str());
+                return EXIT_FAILURE;
+            }
         } else if (std::strcmp(argv[i], "--max-iters") == 0) {
             max_iters = parse_u32(argv[i], argv[i + 1]);
             ++i;
@@ -365,12 +405,14 @@ int run_cli(int argc, char* argv[]) {
         double ceiling = 0.0;
         mcfcg::SlackMode mode = mcfcg::SlackMode::CommodityRows;
         if (formulation == "tree") {
+            const StdoutToStderr backend_log;
             mcfcg::TreeMaster master;
             master.init(inst, params.solver_factory(), nullptr, /*warm_start=*/true);
             ub_val = master.slack_cost_upper_bound_value();
             ceiling = master.slack_cost_ceiling();
             mode = master.slack_mode();
         } else {
+            const StdoutToStderr backend_log;
             mcfcg::PathMaster master;
             master.init(inst, params.solver_factory(), nullptr, /*warm_start=*/true);
             ub_val = master.slack_cost_upper_bound_value();
@@ -438,13 +480,10 @@ int run_cli(int argc, char* argv[]) {
     auto start = std::chrono::steady_clock::now();
     mcfcg::CGResult result;
 
-    if (formulation == "path") {
-        result = mcfcg::solve_path_cg(inst, params);
-    } else if (formulation == "tree") {
-        result = mcfcg::solve_tree_cg(inst, params);
-    } else {
-        std::fprintf(stderr, "Unknown formulation: %s\n", formulation.c_str());
-        return EXIT_FAILURE;
+    {
+        const StdoutToStderr backend_log;
+        result = formulation == "tree" ? mcfcg::solve_tree_cg(inst, params)
+                                       : mcfcg::solve_path_cg(inst, params);
     }
 
     auto end = std::chrono::steady_clock::now();

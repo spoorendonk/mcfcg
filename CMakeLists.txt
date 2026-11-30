@@ -136,6 +136,9 @@ add_library(mcfcg
     src/source/source_lp.cpp
 )
 target_include_directories(mcfcg PUBLIC include)
+# The headers need it, and CMAKE_CXX_STANDARD above does not reach a project
+# that adds this one (FetchContent, add_subdirectory).
+target_compile_features(mcfcg PUBLIC cxx_std_23)
 find_package(ZLIB REQUIRED)
 target_link_libraries(mcfcg PUBLIC highs ZLIB::ZLIB)
 

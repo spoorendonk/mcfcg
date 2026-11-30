@@ -131,13 +131,13 @@ jobs:
       # linted here, nor by the local pre-push hook, which is HiGHS-only too;
       # lint them by hand with the backend's -DMCFCG_USE_*=ON configured.
       # Pin the count so a silently shrinking source list goes red rather
-      # than quietly gating less than it claims to: 22 clang_tidy: tests
+      # than quietly gating less than it claims to: 24 clang_tidy: tests
       # plus clang_format.
       - name: Assert the expected lint test count
         run: |
           n=$(ctest --test-dir build -N -L lint | grep -cE 'Test +#[0-9]+: (clang_tidy:|clang_format$)')
           echo "lint tests: $n"
-          [ "$n" -eq 23 ]
+          [ "$n" -eq 25 ]
 
       - name: Lint
         run: ctest --test-dir build --output-on-failure -L lint -j$(nproc)

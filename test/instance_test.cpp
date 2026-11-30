@@ -5,6 +5,8 @@
 #include <cmath>
 #include <cstdio>
 #include <fstream>
+#include <stdexcept>
+#include <string>
 
 #include "test_paths.h"
 
@@ -127,4 +129,54 @@ TEST_F(InstanceTest, RoundTripFractionalCostAndInfCap) {
 
     std::remove(in_path.c_str());
     std::remove(out_path.c_str());
+}
+
+namespace {
+
+// A three-vertex TNTP instance with the given destination in origin 1's block.
+class TntpTest : public ::testing::Test {
+protected:
+    std::string net = mcfcg::test::unique_test_path("tntp_net.tntp");
+    std::string trips = mcfcg::test::unique_test_path("tntp_trips.tntp");
+
+    mcfcg::Instance read(const std::string& destination) {
+        std::ofstream(net) << "<NUMBER OF NODES> 3\n<END OF METADATA>\n"
+                              "~ init term capacity length fft b power speed toll type ;\n"
+                              "1 2 10 1 4 0.15 4 0 0 1 ;\n2 3 10 1 6 0.15 4 0 0 1 ;\n";
+        std::ofstream(trips) << "<END OF METADATA>\nOrigin 1\n"
+                             << destination << " : 8.0; 2 : 0.0;\n";
+        return mcfcg::read_tntp(net, trips, 2.0);
+    }
+    void TearDown() override {
+        std::remove(net.c_str());
+        std::remove(trips.c_str());
+    }
+};
+
+}  // namespace
+
+TEST_F(TntpTest, ReadsFreeFlowCostAndDividedDemand) {
+    const auto inst = read("3");
+    ASSERT_EQ(inst.commodities.size(), 1U);
+    EXPECT_EQ(inst.commodities[0].source, 0U);
+    EXPECT_EQ(inst.commodities[0].sink, 2U);
+    EXPECT_DOUBLE_EQ(inst.commodities[0].demand, 4.0);
+    EXPECT_DOUBLE_EQ(inst.cost[0], 4.0);
+    EXPECT_DOUBLE_EQ(inst.capacity[0], 10.0);
+}
+
+// #62: 4294967298 wrapped to vertex 2 and the instance was solved as such.
+TEST_F(TntpTest, DestinationOutsideUint32IsAnError) {
+    for (const char* destination : {"4294967298", "99999999999999999999999", "-1"}) {
+        try {
+            (void)read(destination);
+            ADD_FAILURE() << destination << " was accepted";
+        } catch (const std::runtime_error& e) {
+            const std::string error = e.what();
+            EXPECT_NE(error.find(std::string("vertex ") + destination + " of origin 1"),
+                      std::string::npos)
+                << error;
+            EXPECT_NE(error.find(trips), std::string::npos) << error;
+        }
+    }
 }

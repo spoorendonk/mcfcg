@@ -137,6 +137,29 @@ TEST(Connectivity, WarmStartFlagsOnlyTheUnsettledSources) {
     EXPECT_EQ(unsettled_after_warm_start<mcfcg::TreePricer>(disconnected, 2), second);
 }
 
+static void expect_both_certify_zero(const mcfcg::Instance& inst, const mcfcg::CGParams& params) {
+    for (Solve solve : {mcfcg::solve_path_cg, mcfcg::solve_tree_cg}) {
+        const mcfcg::CGResult result = solve(inst, params);
+        EXPECT_TRUE(result.optimal);
+        EXPECT_EQ(result.objective, 0.0);
+        EXPECT_EQ(result.lower_bound, 0.0);
+    }
+}
+
+// #62: with no column and no capacitated arc the path master's LP was empty and
+// the run ended uncertified at -inf.
+TEST(Connectivity, NothingToRouteIsCertifiedAtZero) {
+    const std::string arcs = "2 1 3 -1\n3 3 3 -1\n2 2 3 -1\n2 3 3 -1\n";
+    for (const std::string commodities : {"1 2 0\n", ""}) {
+        const std::string path = mcfcg::test::unique_test_path("connectivity_nothing.txt");
+        write_instance(path, 3, 4, commodities.empty() ? 0 : 1, arcs, commodities);
+        const auto inst = mcfcg::read_commalab(path);
+        std::remove(path.c_str());
+        expect_both_certify_zero(inst, {.warm_start = true});
+        expect_both_certify_zero(inst, {.warm_start = false});
+    }
+}
+
 // Without the warm start there is no full pricing sweep to take the
 // unreachable sinks from. CommodityRows only: EdgeRows refuses to run cold.
 TEST(Connectivity, DisconnectedInstanceIsAnErrorWithoutWarmStart) {

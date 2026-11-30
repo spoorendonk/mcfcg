@@ -39,6 +39,18 @@ CGResult solve_cg(const Instance& inst, const CGParams& params, GetDuals get_pri
     // First: the pricer indexes its vertex maps by every endpoint unchecked.
     require_valid_endpoints(inst);
 
+    // Nothing to route: zero flow is optimal. Decided before the master is
+    // built, whose LP would have no columns in EdgeRows mode.
+    if (std::ranges::all_of(inst.commodities, [](const Commodity& k) { return k.demand == 0.0; })) {
+        CGResult nothing{};
+        nothing.objective = 0.0;
+        nothing.lower_bound = 0.0;
+        nothing.optimal = true;
+        CGLogger(params.verbosity)
+            .print_summary(0, 0.0, true, 0.0, RELATIVE_FEAS_TOL, 0.0, 0.0, 0.0, 0.0);
+        return nothing;
+    }
+
     auto pool = make_thread_pool(params.num_threads);
 
     // Resolve the CGStrategy bundle into effective_* locals; see the

@@ -126,6 +126,14 @@ class SolveTest(CliTestCase):
         self.assert_optimal(row, expected)
         self.assertIn("[bounded-pricing] enabled=1", stderr)
 
+    def test_verbose_solver_logs_to_stderr_and_leaves_stdout_to_the_row(self):
+        for solver in SOLVERS:
+            with self.subTest(solver=solver):
+                row, stderr = self.solve(GRID1, "--solver", solver, "--verbose-solver")
+                self.assertEqual(row["optimal"], "1")
+                if solver == "highs":
+                    self.assertIn("Running HiPO", stderr)
+
     def test_iteration_cap_stops_uncertified(self):
         row, _ = self.solve(GRID1, "--max-iters", "1")
         self.assertEqual(row["iterations"], "1")
@@ -200,6 +208,9 @@ class ErrorTest(CliTestCase):
         proc = run(CLI, GRID1, "--formulation", "arc")
         self.assertEqual(proc.returncode, 1)
         self.assertIn("Unknown formulation: arc", proc.stderr)
+        proc = run(CLI, GRID1, "--stats-only", "--formulation", "arc")
+        self.assertEqual(proc.returncode, 1)
+        self.assertEqual(proc.stdout, "")
 
     def test_backend_not_compiled_in_is_an_error(self):
         for solver in sorted({"copt", "cuopt", "mosek"} - set(SOLVERS)):
@@ -223,6 +234,18 @@ class CleanTest(CliTestCase):
                 with self.subTest(formulation=formulation):
                     row, _ = self.solve(cleaned, "--formulation", formulation)
                     self.assert_optimal(row, DISCONNECTED_CLEAN_OPTIMUM)
+
+    def test_clean_refuses_a_vertex_outside_the_graph(self):
+        for commodity in ("1 -1 5", "1 4294967295 5", "2147483648 3 5", "0 3 5"):
+            with self.subTest(commodity=commodity), tempfile.TemporaryDirectory() as tmp:
+                bad = os.path.join(tmp, "bad.txt")
+                cleaned = os.path.join(tmp, "out.txt")
+                with open(bad, "w") as f:
+                    f.write(DISCONNECTED.replace("1 4 2\n", commodity + "\n"))
+                proc = run(CLEAN, bad, "--output", cleaned)
+                self.assertEqual(proc.returncode, 1, proc.stderr)
+                self.assertIn("error: ", proc.stderr)
+                self.assertFalse(os.path.exists(cleaned))
 
     def test_clean_defaults_its_output_beside_the_input(self):
         with tempfile.TemporaryDirectory() as tmp:

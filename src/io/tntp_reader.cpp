@@ -1,9 +1,11 @@
+#include <charconv>
 #include <fstream>
 #include <iostream>
 #include <memory>
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <vector>
 
 #include "mcfcg/graph/static_digraph_builder.h"
@@ -92,7 +94,10 @@ static void parse_net(std::istream& file, const std::string& path, uint32_t& num
 // carries no pair; `Malformed` is input that does not fit the grammar at all.
 // The distinction is the whole point of the counter: conflating the two made
 // every clean trips file report one "malformed" token per OD pair.
-enum class PairParse : uint8_t { Pair, Separator, Malformed };
+// `BadVertex` is a destination no uint32_t holds: kept apart from `Malformed`,
+// which is skipped with a warning, and from a wrapped value, which would name
+// some other vertex.
+enum class PairParse : uint8_t { Pair, Separator, Malformed, BadVertex };
 
 // The format writes a ';' after every pair, sometimes glued to the number.
 static void strip_trailing_semicolons(std::string& token) {
@@ -111,9 +116,14 @@ static PairParse parse_od_pair(std::istringstream& iss, std::string& token, uint
     if (token.empty()) {
         return PairParse::Separator;
     }
-    try {
-        dest = static_cast<uint32_t>(std::stoul(token));
-    } catch (...) {
+    if (token.front() == '-') {
+        return PairParse::BadVertex;
+    }
+    const std::errc error = std::from_chars(token.data(), token.data() + token.size(), dest).ec;
+    if (error == std::errc::result_out_of_range) {
+        return PairParse::BadVertex;
+    }
+    if (error != std::errc{}) {
         return PairParse::Malformed;
     }
     if (!(iss >> token) || token != ":") {
@@ -134,6 +144,14 @@ static PairParse parse_od_pair(std::istringstream& iss, std::string& token, uint
     return PairParse::Pair;
 }
 
+[[noreturn]] static void throw_bad_destination(const std::string& token, uint32_t origin,
+                                               const std::string& path) {
+    std::string message = "Invalid destination vertex ";
+    message.append(token).append(" of origin ").append(std::to_string(origin));
+    message.append(" in: ").append(path);
+    throw std::runtime_error(message);
+}
+
 // Parse *_trips.tntp: skip metadata, read Origin blocks with dest:demand pairs.
 //
 // `malformed` counts tokens inside an Origin block that did not parse as a
@@ -142,8 +160,8 @@ static PairParse parse_od_pair(std::istringstream& iss, std::string& token, uint
 // artifact is the wrong failure mode: the run succeeds and reports an optimum
 // for a problem nobody asked for.  read_tntp turns a non-zero count into a
 // warning naming the file, so the discrepancy is visible in the run log.
-static void parse_trips(std::istream& file, double demand_coef, std::vector<Commodity>& commodities,
-                        uint32_t& malformed) {
+static void parse_trips(std::istream& file, const std::string& path, double demand_coef,
+                        std::vector<Commodity>& commodities, uint32_t& malformed) {
     malformed = 0;
     std::string line;
     bool past_metadata = false;
@@ -182,6 +200,9 @@ static void parse_trips(std::istream& file, double demand_coef, std::vector<Comm
             if (outcome == PairParse::Malformed) {
                 ++malformed;
                 continue;
+            }
+            if (outcome == PairParse::BadVertex) {
+                throw_bad_destination(token, current_origin, path);
             }
 
             // A zero (or negative) demand is a well-formed TNTP entry, not a
@@ -227,7 +248,7 @@ Instance read_tntp(const std::string& net_path, const std::string& trips_path, d
     {
         std::string buf;
         auto stream = open_tntp(trips_path, buf);
-        parse_trips(*stream, demand_coef, commodities, malformed_trips);
+        parse_trips(*stream, trips_path, demand_coef, commodities, malformed_trips);
     }
     if (malformed_trips > 0) {
         std::cerr << "WARNING: " << trips_path << ": skipped " << malformed_trips
