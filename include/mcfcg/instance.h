@@ -25,6 +25,10 @@ struct Source {
 // The readers do not check it; solve_path_cg and solve_tree_cg do, before
 // anything indexes by them (`require_valid_endpoints`), and throw.
 //
+// Demand contract: every commodity's demand is finite and at least zero. A
+// negative one was certified as an optimum of its own (#62), so solve_path_cg
+// and solve_tree_cg check it too (`require_valid_demands`) and throw.
+//
 // Connectivity contract: every commodity with positive demand must have a path
 // from its source to its sink in `graph`; otherwise no flow meets the demand.
 // solve_path_cg and solve_tree_cg check this before the first LP solve
@@ -60,6 +64,10 @@ std::vector<uint32_t> unreachable_commodities(const Instance& inst,
 // (numbered from 1), if a commodity's source or sink, whatever its demand, is
 // not a vertex of the graph.
 void require_valid_endpoints(const Instance& inst);
+
+// Throw std::invalid_argument, naming the first such commodity (numbered from
+// 1), if a commodity's demand is negative, infinite or no number.
+void require_valid_demands(const Instance& inst);
 
 // Throw std::invalid_argument, naming the first such commodity (numbered from
 // 1, as in the instance file), if any commodity with positive demand has no

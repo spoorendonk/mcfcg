@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -111,6 +112,18 @@ void require_valid_endpoints(const Instance& inst) {
                                         " names vertex " + std::to_string(bad + 1U) +
                                         ", but vertices are numbered from 1 to " +
                                         std::to_string(inst.graph.num_vertices()) + ".");
+        }
+    }
+}
+
+void require_valid_demands(const Instance& inst) {
+    for (size_t i = 0; i < inst.commodities.size(); ++i) {
+        const double demand = inst.commodities[i].demand;
+        // Written so that a NaN fails it.
+        if (!(demand >= 0.0 && std::isfinite(demand))) {
+            throw std::invalid_argument("invalid instance: commodity " + std::to_string(i + 1) +
+                                        " has demand " + std::to_string(demand) +
+                                        ", but a demand is finite and at least 0.");
         }
     }
 }

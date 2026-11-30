@@ -236,6 +236,26 @@ class ErrorTest(CliTestCase):
                         self.assertEqual(proc.stdout, "")
                         self.assertFalse(os.path.exists(mps))
 
+    def test_negative_demand_is_an_error_in_every_mode(self):
+        negative = "3\n2\n1\n1 2 1 -1\n2 3 1 -1\n1 3 -4\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = os.path.join(tmp, "bad.txt")
+            mps = os.path.join(tmp, "bad.mps")
+            cleaned = os.path.join(tmp, "out.txt")
+            with open(bad, "w") as f:
+                f.write(negative)
+            for args in ((), ("--formulation", "tree"), ("--stats-only",), ("--write-mps", mps)):
+                with self.subTest(args=args):
+                    proc = run(CLI, bad, *args)
+                    self.assertEqual(proc.returncode, 1, proc.stderr)
+                    self.assertIn("error: invalid instance: commodity 1 has demand -4",
+                                  proc.stderr)
+                    self.assertEqual(proc.stdout, "")
+                    self.assertFalse(os.path.exists(mps))
+            proc = run(CLEAN, bad, "--output", cleaned)
+            self.assertEqual(proc.returncode, 1, proc.stderr)
+            self.assertFalse(os.path.exists(cleaned))
+
     def test_unknown_formulation_is_an_error(self):
         proc = run(CLI, GRID1, "--formulation", "arc")
         self.assertEqual(proc.returncode, 1)

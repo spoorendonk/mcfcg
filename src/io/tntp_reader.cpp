@@ -64,16 +64,21 @@ static bool is_column_header(const std::string& line) {
 // Parse *_net.tntp: skip metadata, read arcs.
 // Format: init_node term_node capacity length free_flow_time b power speed toll
 // type ;
+//
+// `malformed` counts the lines that are no arc, as in parse_trips: each is an
+// arc missing from the instance.
 static void parse_net(std::istream& file, const std::string& path, uint32_t& num_nodes,
                       std::vector<uint32_t>& src, std::vector<uint32_t>& dst,
-                      std::vector<double>& cost, std::vector<double>& capacity) {
+                      std::vector<double>& cost, std::vector<double>& capacity,
+                      uint32_t& malformed) {
+    malformed = 0;
     num_nodes = parse_net_metadata(file);
 
     std::string line;
     bool past_header = false;
     while (std::getline(file, line)) {
-        // Skip blank lines and the ~ header line
-        if (line.empty() || line[0] == '\n' || line[0] == '\r') {
+        // Skip blank lines, a lone ';' and the ~ header line
+        if (line.find_first_not_of(" \t\r\n;") == std::string::npos) {
             continue;
         }
         if (is_column_header(line)) {
@@ -93,6 +98,7 @@ static void parse_net(std::istream& file, const std::string& path, uint32_t& num
         double length;
         double fft;
         if (!(iss >> from >> to >> cap >> length >> fft)) {
+            ++malformed;
             continue;
         }
         uint32_t s = 0;
@@ -105,6 +111,7 @@ static void parse_net(std::istream& file, const std::string& path, uint32_t& num
             throw std::runtime_error(message);
         }
         if (from_parse != VertexParse::Ok || to_parse != VertexParse::Ok) {
+            ++malformed;
             continue;
         }
 
@@ -199,6 +206,21 @@ static uint32_t parse_origin(const std::string& line, const std::string& path) {
     return origin;
 }
 
+// Put blanks around every ':' and ';', so that "3: 8.0;72 : 5" is read the same
+// as "3 : 8.0 ; 72 : 5".
+static std::string separate_punctuation(const std::string& line) {
+    std::string spaced;
+    spaced.reserve(line.size());
+    for (char c : line) {
+        if (c == ':' || c == ';') {
+            spaced.append({' ', c, ' '});
+        } else {
+            spaced.push_back(c);
+        }
+    }
+    return spaced;
+}
+
 static void skip_metadata(std::istream& file) {
     std::string line;
     while (std::getline(file, line) && !line.contains("<END OF METADATA>")) {
@@ -238,7 +260,8 @@ static void parse_trips(std::istream& file, const std::string& path, double dema
 
         // Parse dest : demand ; pairs
         // Format: "  59 : 14 ;  72 : 5 ;"  or with floats "  59 : 0.14;"
-        std::istringstream iss(line);
+        // The punctuation may be glued to the numbers: "59: 14;72 :5;".
+        std::istringstream iss(separate_punctuation(line));
         std::string token;
         while (iss >> token) {
             uint32_t dest = 0;
@@ -287,10 +310,16 @@ Instance read_tntp(const std::string& net_path, const std::string& trips_path, d
     std::vector<double> arc_cost;
     std::vector<double> arc_cap;
 
+    uint32_t malformed_arcs = 0;
     {
         std::string buf;
         auto stream = open_tntp(net_path, buf);
-        parse_net(*stream, net_path, num_nodes, src, dst, arc_cost, arc_cap);
+        parse_net(*stream, net_path, num_nodes, src, dst, arc_cost, arc_cap, malformed_arcs);
+    }
+    if (malformed_arcs > 0) {
+        std::cerr << "WARNING: " << net_path << ": skipped " << malformed_arcs
+                  << " unparseable line(s) in the arc list; the instance is SMALLER than "
+                     "the file describes and results are not comparable to a clean read\n";
     }
 
     std::vector<Commodity> commodities;

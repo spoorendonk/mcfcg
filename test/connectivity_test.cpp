@@ -114,6 +114,20 @@ TEST(Connectivity, VertexOutsideTheGraphIsRefusedByBothFormulations) {
     }
 }
 
+// #62: a negative demand was certified (path 0, tree -8). Nothing with one may
+// solve, the instance with no other demand included.
+TEST(Connectivity, DemandThatIsNoDemandIsRefusedByBothFormulations) {
+    auto inst = read_instance("bad_demand", CAPACITATED_ARCS, "1 3 3\n1 3 -4\n2 3 2\n");
+    for (const double demand : {-4.0, -1e-9, std::numeric_limits<double>::infinity(),
+                                std::numeric_limits<double>::quiet_NaN()}) {
+        inst.commodities[1].demand = demand;
+        for (Solve solve : {mcfcg::solve_path_cg, mcfcg::solve_tree_cg}) {
+            const std::string error = error_of(solve, inst, {});
+            EXPECT_NE(error.find("commodity 2 has demand"), std::string::npos) << error;
+        }
+    }
+}
+
 // The warm start must flag only the sources it could not settle: flagging all
 // would keep every other test green and cost a search per source (37 s on
 // SBT-56295).

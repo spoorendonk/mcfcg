@@ -42,6 +42,7 @@ int run_clean(int argc, char* argv[]) {
     // A vertex outside the graph is a broken file (0-based, say), not an
     // unreachable sink to drop.
     mcfcg::require_valid_endpoints(inst);
+    mcfcg::require_valid_demands(inst);
 
     std::fprintf(stderr, "Input: %u vertices, %u arcs, %zu commodities\n",
                  inst.graph.num_vertices(), inst.graph.num_arcs(), inst.commodities.size());

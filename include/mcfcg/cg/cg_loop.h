@@ -38,6 +38,7 @@ CGResult solve_cg(const Instance& inst, const CGParams& params, GetDuals get_pri
                   uint32_t num_entities) {
     // First: the pricer indexes its vertex maps by every endpoint unchecked.
     require_valid_endpoints(inst);
+    require_valid_demands(inst);
 
     // Nothing to route: zero flow is optimal. Decided before the master is
     // built, whose LP would have no columns in EdgeRows mode.

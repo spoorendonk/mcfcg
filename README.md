@@ -561,6 +561,10 @@ any other name exits with `use --coef`.
 
 A file of either format is decompressed when its name ends in `.gz`.
 
+**A demand is finite and at least 0.** Any other is refused with exit code 1, in
+every mode. Lines of a TNTP file that cannot be read are skipped, with a warning
+on stderr that counts them.
+
 **Every sink must be reachable from its source.** A commodity with demand and no
 path makes the instance infeasible, and a solve refuses it with exit code 1
 (`--stats-only` and `--write-mps` do not look for paths).

@@ -265,4 +265,36 @@ TEST_F(TntpTest, PairsAfterASkippedTokenAreRead) {
 
 TEST_F(TntpTest, BadDestinationWithAGluedDemandIsAnError) {
     EXPECT_TRUE(refuses("2 : 1.0; 4294967298 :8.0; 3", "Origin 1"));
+    EXPECT_TRUE(refuses("2 : 1.0; 4294967298:8.0; 3", "Origin 1"));
+}
+
+// #62: a pair whose ':' or ';' touched a number was dropped with a warning.
+TEST_F(TntpTest, GluedPunctuationIsRead) {
+    for (const char* head : {"2: 1.0; 3", "2 :1.0; 3", "2:1.0; 3", "2 : 1.0;3", "2:1.0;3"}) {
+        testing::internal::CaptureStderr();
+        const auto inst = read(head);
+        EXPECT_EQ(testing::internal::GetCapturedStderr(), "") << head;
+        ASSERT_EQ(inst.commodities.size(), 3U) << head;
+        EXPECT_EQ(inst.commodities[0].sink, 1U) << head;
+        EXPECT_DOUBLE_EQ(inst.commodities[0].demand, 0.5) << head;
+        EXPECT_EQ(inst.commodities[1].sink, 2U) << head;
+        EXPECT_DOUBLE_EQ(inst.commodities[1].demand, 4.0) << head;
+    }
+}
+
+// #62: the arc was dropped without a word and a smaller network solved.
+TEST_F(TntpTest, SkippedArcLineIsCountedInAWarning) {
+    const std::string second_arc = "3 10 1 6 0.15 4 0 0 1 ;\n";
+    for (const std::string bad : {"x 2 10 1 4 0.15 4 0 0 1 ;", "1 2 10 1 x 0.15 4 0 0 1 ;", "1"}) {
+        testing::internal::CaptureStderr();
+        const auto inst = read("3", "Origin 1", second_arc + bad + "\n2 3");
+        const std::string warning = testing::internal::GetCapturedStderr();
+        EXPECT_EQ(inst.graph.num_arcs(), 3U) << bad;
+        EXPECT_NE(warning.find(net + ": skipped 1 unparseable line(s)"), std::string::npos)
+            << warning;
+    }
+    // Blank lines and a lone ';' are no arcs, and no warning.
+    testing::internal::CaptureStderr();
+    EXPECT_EQ(read("3", "Origin 1", second_arc + " \t\n;\n\r\n2 3").graph.num_arcs(), 3U);
+    EXPECT_EQ(testing::internal::GetCapturedStderr(), "");
 }
