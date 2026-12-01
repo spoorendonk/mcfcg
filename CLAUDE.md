@@ -4,11 +4,9 @@
 <!-- wcp-declined: e1a2b49b4c80 Reference Correctness -->
 <!-- wcp-declined: 027569c8a6fc Common Mistakes -->
 <!-- wcp-declined: 913ba5bd4d6f LSP -->
-# Project: mcfcg
-
 ## Quick reference
 
-```
+```bash
 uv sync                                                    # pinned clang-format/clang-tidy, Sphinx
 cmake -B build -G Ninja -DCMAKE_INSTALL_MESSAGE=LAZY -DMCFCG_REQUIRE_LINT=ON
 cmake --build build -j$(nproc)

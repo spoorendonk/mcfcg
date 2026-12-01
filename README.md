@@ -60,8 +60,9 @@ commodity in place of a convexity row per source. All three:
    for more than five iterations leave.
 6. **LP backends**: HiGHS (interior point) always; cuOpt, MOSEK, COPT opt-in.
 
-The path decomposition is the classical one; the tree formulation is the
-paper's. Pseudo-code and the iteration log: [method](docs/method.md).
+The path decomposition is the classical one
+([Ford and Fulkerson, 1958](https://doi.org/10.1287/mnsc.5.1.97)); the tree
+formulation is the paper's. Pseudo-code and the iteration log: [method](docs/method.md).
 
 ## Results
 
@@ -81,7 +82,8 @@ paper's. Pseudo-code and the iteration log: [method](docs/method.md).
   limit; solved is certified optimal and matching the reference.
 - **Claim:** tree beats path on every backend, 1.4 to 1.9 times, and solves 43
   or 44 instances to path's 38 to 42.
-- **Caveat:** intermodal runs with `--strategy pricer-heavy --bounded-pricing`.
+- **Caveat:** intermodal runs with `--strategy pricer-heavy --bounded-pricing`;
+  20 of the 440 runs are not certified ([known issues](docs/results.md#known-issues)).
 
 Per family, versions and reproduction: [results](docs/results.md).
 
@@ -97,7 +99,7 @@ instance,formulation,iterations,columns,objective,lower_bound,optimal,time,time_
 mcfcg/data/commalab/grid/grid1,tree,11,61,827319.001065,827318.076627,1,0.091,0.030,0.053,0.000
 ```
 
-More: [quick reference](docs/quickref.md) (requirements, every command), [options](docs/options.md), [C++ reference](docs/cpp.md), [results](docs/results.md), [method](docs/method.md).
+More: [quick reference](docs/quickref.md) (every command), [options](docs/options.md), [C++ reference](docs/cpp.md), [results](docs/results.md), [method](docs/method.md).
 
 ## Citing
 

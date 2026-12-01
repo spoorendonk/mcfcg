@@ -6,7 +6,6 @@ How to build and call mcfcg, as a command or a library, and what it prints.
 
 ```bash
 # Build ./build/mcfcg_cli and ./build/mcfcg_clean, tied to this CPU, from a clone
-# (needs C++23, CMake 3.21+, zlib and a BLAS; Ubuntu: zlib1g-dev libopenblas-dev)
 git clone https://github.com/spoorendonk/mcfcg.git && cd mcfcg
 cmake -B build -DMCFCG_INSTALL_GIT_HOOKS=OFF
 # or portable: add -DMCFCG_NATIVE_ARCH=OFF

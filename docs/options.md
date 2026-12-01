@@ -1,10 +1,8 @@
 # Options
 
 `mcfcg_cli` takes an instance file and `--key value` options; the block below
-is its `--help`, word for word, with every option and its default. A test fails
-when the two differ, and `python3 scripts/options_doc.py --binary build/mcfcg_cli`
-rewrites the block. What the options do, and their C++ names:
-[method](method.md).
+is its `--help`, word for word, with every option and its default. What the
+options do, and their C++ names: [method](method.md).
 
 <!-- mcfcg_cli --help: begin -->
 ```text

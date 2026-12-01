@@ -8,19 +8,19 @@ decomposition, one column per source, is
 [front page](index.md#problem). The algorithms show each method's core and
 leave out guards, tolerances, caps and bookkeeping, which are in the source.
 
-| Feature | Option | Default | Values |
-|---|---|---|---|
-| [Formulation](#formulations) | `--formulation` | `path` | `path`, `tree` |
-| [Strategy](#strategy) | `--strategy` | `pricer-light` | `pricer-light`, `pricer-heavy` |
-| [Pricing threads](#pricing) | `--threads` | `0` (all) | N |
-| [Pricing batch](#pricing) | `--batch-size` | `0` (all sources) | N |
-| [Entry tolerance](#pricing) | `--neg-rc-tol` | `-1e-3` | X < 0 |
-| [Bounded pricing](#bounded-pricing) | `--bounded-pricing` | off | flag |
-| [Column purging](#purging) | `--col-age-limit` | `5` | N, `0` off |
-| [Row purging](#purging) | `--row-inactivity` | `5` | N |
-| [Stopping](#bounds-and-stopping) | `--max-iters`, `--time-limit` | `10000`, `0` (none) | N, seconds |
-| [LP backend](#lp-backend) | `--solver` | `highs` | `highs`, `copt`, `cuopt`, `mosek` |
-| [COPT execution](#lp-backend) | `--copt-gpu-mode` | `2` | `0` CPU, `1`, `2` GPU |
+| Option | Default | Values |
+|---|---|---|
+| [Formulation](#formulations) `--formulation` | `path` | `path`, `tree` |
+| [Strategy](#strategy) `--strategy` | `pricer-light` | `pricer-light`, `pricer-heavy` |
+| [Pricing threads](#pricing) `--threads` | `0` (all) | N |
+| [Pricing batch](#pricing) `--batch-size` | `0` (all sources) | N |
+| [Entry tolerance](#pricing) `--neg-rc-tol` | `-1e-3` | X < 0 |
+| [Bounded pricing](#bounded-pricing) `--bounded-pricing` | off | flag |
+| [Column purging](#purging) `--col-age-limit` | `5` | N, `0` off |
+| [Row purging](#purging) `--row-inactivity` | `5` | N |
+| [Stopping](#bounds-and-stopping) `--max-iters`, `--time-limit` | `10000`, `0` (none) | N, seconds |
+| [LP backend](#lp-backend) `--solver` | `highs` | `highs`, `copt`, `cuopt`, `mosek` |
+| [COPT execution](#lp-backend) `--copt-gpu-mode` | `2` | `0` CPU, `1`, `2` GPU |
 
 In C++ the CG settings are fields of `mcfcg::CGParams`, with these defaults;
 the formulation is `solve_path_cg` or `solve_tree_cg`, the backend

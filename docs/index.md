@@ -15,11 +15,7 @@
 :align: center
 :alt: A planar network of 150 nodes and 425 edges. Thick edges in full colour, the saturated ones, form chains through the middle of the network; paler edges carry some flow, and the thin grey ones carry none.
 
-The CommaLab instance `planar150` (150 nodes, 850 arcs, 2239 commodities) with
-an optimal multicommodity flow. An edge's width is the flow in its busier
-direction; the edges saturated in a direction are in full colour, and those
-without flow in grey. The instance has no coordinates: the positions are
-recovered from its arc costs, which are the arcs' squared lengths.
+The CommaLab instance `planar150` (150 nodes, 850 arcs, 2239 commodities) with an optimal flow; saturated edges in full colour.
 ```
 
 ```{figure} figures/planar-dark.svg
@@ -27,11 +23,7 @@ recovered from its arc costs, which are the arcs' squared lengths.
 :align: center
 :alt: A planar network of 150 nodes and 425 edges. Thick edges in full colour, the saturated ones, form chains through the middle of the network; paler edges carry some flow, and the thin grey ones carry none.
 
-The CommaLab instance `planar150` (150 nodes, 850 arcs, 2239 commodities) with
-an optimal multicommodity flow. An edge's width is the flow in its busier
-direction; the edges saturated in a direction are in full colour, and those
-without flow in grey. The instance has no coordinates: the positions are
-recovered from its arc costs, which are the arcs' squared lengths.
+The CommaLab instance `planar150` (150 nodes, 850 arcs, 2239 commodities) with an optimal flow; saturated edges in full colour.
 ```
 
 ```{include} ../README.md
@@ -45,7 +37,7 @@ recovered from its arc costs, which are the arcs' squared lengths.
 
 quickref
 options
-cpp
 results
 method
+cpp
 ```
