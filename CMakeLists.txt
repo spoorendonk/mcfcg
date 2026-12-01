@@ -1,5 +1,9 @@
 cmake_minimum_required(VERSION 3.21)  # find_program NO_CACHE (cmake/Lint.cmake)
-project(mcfcg LANGUAGES C CXX)
+# VERSION is mcfcg's one version: `mcfcg_cli --version` prints it, and
+# test/python/version_test.py holds CITATION.cff, the README's BibTeX and the
+# FetchContent tags in docs/cpp.md and dev/README.md to it. Bump them together
+# at a release.
+project(mcfcg VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -267,6 +271,7 @@ endif()
 # CLI
 add_executable(mcfcg_cli src/main.cpp)
 target_link_libraries(mcfcg_cli PRIVATE mcfcg)
+target_compile_definitions(mcfcg_cli PRIVATE MCFCG_VERSION="${PROJECT_VERSION}")
 
 # Instance cleaning tool
 add_executable(mcfcg_clean src/clean.cpp)

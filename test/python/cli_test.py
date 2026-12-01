@@ -376,6 +376,24 @@ class HelpTest(CliTestCase):
         self.assertIn("--bounded-pricing", named)
         self.assertLessEqual(named, flags)
 
+    # --version prints the project(VERSION) CMakeLists.txt sets and the HiGHS
+    # tag it fetches, on stdout, and exits 0 -- after an instance argument too,
+    # as --help does, without reading the instance.
+    def test_version_prints_mcfcg_and_highs_versions(self):
+        with open(os.path.join(REPO, "CMakeLists.txt")) as f:
+            cmake = f.read()
+        version = re.search(r"^project\(mcfcg VERSION (\S+) ", cmake, re.MULTILINE)[1]
+        highs = re.search(r"HiGHS\.git\n\s+GIT_TAG v(\S+)\n", cmake)[1]
+        for args in (["--version"], ["no-such-instance", "--version"]):
+            with self.subTest(args=args):
+                proc = run(CLI, *args)
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertEqual(proc.stderr, "")
+                lines = proc.stdout.splitlines()
+                self.assertEqual(lines[0], f"mcfcg_cli {version}")
+                self.assertRegex(lines[1], rf"^HiGHS {re.escape(highs)}-\w+$")
+                self.assertEqual(len(lines), 2, proc.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

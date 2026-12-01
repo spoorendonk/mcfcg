@@ -120,6 +120,7 @@ static void print_usage(std::FILE* out) {
         "  --write-mps PATH         Write the compact source-based LP as MPS (gzipped\n"
         "                           when PATH ends in .gz), and exit without solving\n"
         "  -h, --help               Print this help and exit\n"
+        "  --version                Print the mcfcg_cli and HiGHS versions and exit\n"
         "\n"
         "Output: a CSV header and one row on stdout, with the columns\n"
         "  instance, formulation, iterations, columns, objective, lower_bound, optimal,\n"
@@ -133,6 +134,13 @@ static void print_usage(std::FILE* out) {
         "too), a failed --write-mps or a backend that cannot start, with no result\n"
         "row.\n",
         out);
+}
+
+// MCFCG_VERSION is CMakeLists.txt's project(VERSION), which
+// test/python/version_test.py holds to CITATION.cff's; the HiGHS line is the
+// version field of its [lp-config] banner.
+static void print_version() {
+    std::printf("mcfcg_cli %s\nHiGHS %s\n", MCFCG_VERSION, mcfcg::highs_version().c_str());
 }
 
 // Map a --solver name to params.solver_factory. Returns false (after printing a
@@ -279,6 +287,10 @@ int run_cli(int argc, char* argv[]) {
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--help") == 0 || std::strcmp(argv[i], "-h") == 0) {
             print_usage(stdout);
+            return EXIT_SUCCESS;
+        }
+        if (std::strcmp(argv[i], "--version") == 0) {
+            print_version();
             return EXIT_SUCCESS;
         }
         if (std::strcmp(argv[i], "--verbose-solver") == 0) {

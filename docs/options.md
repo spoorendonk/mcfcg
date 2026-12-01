@@ -55,6 +55,7 @@ Other modes:
   --write-mps PATH         Write the compact source-based LP as MPS (gzipped
                            when PATH ends in .gz), and exit without solving
   -h, --help               Print this help and exit
+  --version                Print the mcfcg_cli and HiGHS versions and exit
 
 Output: a CSV header and one row on stdout, with the columns
   instance, formulation, iterations, columns, objective, lower_bound, optimal,

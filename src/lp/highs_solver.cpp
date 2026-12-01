@@ -83,11 +83,8 @@ public:
         _highs.passModel(std::move(model));
         HighsInt threads = 0;
         _highs.getOptionValue("threads", threads);
-        // Githash identifies the upstream tag. Builds before v1.16.0 carried a
-        // local HiPO patch the hash cannot show; PROVENANCE.txt section 4.
-        char version[64];
-        std::snprintf(version, sizeof(version), "%s-%s", highsVersion(), highsGithash());
-        log_solver_config("highs", version, method, /*gpu=*/false, static_cast<int>(threads));
+        log_solver_config("highs", highs_version().c_str(), method, /*gpu=*/false,
+                          static_cast<int>(threads));
     }
 
     HiGHSSolver(const HiGHSSolver&) = delete;
@@ -275,6 +272,10 @@ public:
         return result;
     }
 };
+
+// Githash identifies the upstream tag. Builds before v1.16.0 carried a local
+// HiPO patch the hash cannot show; PROVENANCE.txt section 4.
+std::string highs_version() { return std::string(highsVersion()) + "-" + highsGithash(); }
 
 std::unique_ptr<LPSolver> create_lp_solver(bool verbose) {
     return std::make_unique<HiGHSSolver>(verbose);

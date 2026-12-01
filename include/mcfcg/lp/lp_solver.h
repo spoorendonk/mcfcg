@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace mcfcg {
@@ -138,6 +139,10 @@ void log_solver_config(const char* backend, const char* version, const char* met
                        int threads);
 
 std::unique_ptr<LPSolver> create_lp_solver(bool verbose = false);
+
+// The HiGHS compiled in, as "<version>-<githash>": the version field of its
+// [lp-config] banner, and what `mcfcg_cli --version` prints.
+std::string highs_version();
 
 #ifdef MCFCG_USE_CUOPT
 // cuOpt always solves with its barrier (IPM) method. This research repo does not
