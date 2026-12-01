@@ -321,16 +321,19 @@ class CleanTest(CliTestCase):
 
 
 class HelpTest(CliTestCase):
-    def test_every_option_in_help_is_in_the_readme_table(self):
+    # docs/options.md is --help itself (ctest Options.Doc); the method page's
+    # feature table names options too, and must name only real ones.
+    def test_method_page_names_only_options_in_help(self):
         proc = run(CLI, "--help")
         self.assertEqual(proc.returncode, 0)
         flags = set(re.findall(r"^\s+(?:-h, )?(--[a-z-]+)", proc.stdout, re.MULTILINE))
         self.assertIn("--formulation", flags)
-        with open(os.path.join(REPO, "README.md")) as f:
-            readme = f.read()
-        table = readme[readme.index("## CLI usage"):readme.index("## Instance data")]
-        documented = set(re.findall(r"^\| `(?:-h`, `)?(--[a-z-]+)", table, re.MULTILINE))
-        self.assertEqual(flags, documented)
+        with open(os.path.join(REPO, "docs", "method.md")) as f:
+            page = f.read()
+        table = page[:page.index("## Formulations")]
+        named = set(re.findall(r"`(--[a-z-]+)`", table))
+        self.assertIn("--bounded-pricing", named)
+        self.assertLessEqual(named, flags)
 
 
 if __name__ == "__main__":

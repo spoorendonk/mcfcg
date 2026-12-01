@@ -259,7 +259,7 @@ python3 scripts/consolidate_mps_logs.py
 
 Logs are never tracked, the bounded-pricing ablation included: `results/ablation/`
 ships its four consolidated CSVs and its READMEs, not the 684 runs behind them.
-Those logs were tracked until v0.1.0 and are now gitignored, kept on disk in a
+They are gitignored, kept on disk in a
 working checkout so the analyzer still re-derives the CSVs locally, and
 recoverable from git history if the raw runs are ever needed. A fresh clone has
 the CSVs only, so the analyzer's committed-round tests skip there.
@@ -363,7 +363,7 @@ sweep CSV, the consolidated CSV and the console verdict cannot drift apart:
 
 | value | meaning |
 |---|---|
-| `ok` | clean exit (rc 0). **Reports the exit, not the answer** — `transportation/Sydney/path/cuopt` exited 0 with `objective=-inf` after 0 iterations: the cuOpt barrier failed, the first LP solve returned non-optimal and CG broke out, so `-inf` is the "no objective established" sentinel, not a computed value. A backend can also swallow such a failure and report a plausible *wrong optimum* instead (gh #33, fixed in the required fork) — that one shows `optimal=1`. A clean exit that printed nothing parseable also lands here, with a blank `objective` and `(no result row)` on `source`. Read it with `optimal`/`rel_err`, never alone. |
+| `ok` | clean exit (rc 0). **Reports the exit, not the answer** — `transportation/Sydney/path/cuopt` exited 0 with `objective=-inf` after 0 iterations: the cuOpt barrier failed, the first LP solve returned non-optimal and CG broke out, so `-inf` is the "no objective established" sentinel, not a computed value. A backend can also swallow such a failure and report a plausible *wrong optimum* instead (the required fork fixes this) — that one shows `optimal=1`. A clean exit that printed nothing parseable also lands here, with a blank `objective` and `(no result row)` on `source`. Read it with `optimal`/`rel_err`, never alone. |
 | `error rc=N` | non-zero exit that is not a signal death. |
 | `killed SIGKILL` | died on a signal, name resolved. `killed sig=N` when Python's enum has no name for the number. |
 | *(empty)* | no `# returncode:` header — a pre-header or hand-assembled log. **Unknown, not ok**; never infer success from a missing header. |
@@ -397,7 +397,7 @@ print(collections.Counter(r['exit_status'] for r in rows))
 PY
 ```
 
-Coverage is complete: 440/440 cells carry `mem_gb` (gh #37, closed). 439 cells
+Coverage is complete: 440/440 cells carry `mem_gb`. 439 cells
 report `exit_status=ok`; the one exception is `transportation/Sydney/path/mosek`.
 A cell reappearing in the "missing" count means a log lost its header — most
 likely a sweep rerun into a `--logdir` whose logs already carried memory

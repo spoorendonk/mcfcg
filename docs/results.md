@@ -1,0 +1,63 @@
+# Results
+
+Release v0.1.0, the numbers in version 3 of the paper (arXiv:2509.24656): 44
+instances (grid 15, planar 10, transportation 9, intermodal 10), tree and path,
+five LP backends: HiGHS 1.15.1 (HiPO), MOSEK 11.0.30, cuOpt 26.8.0 (delta-API
+fork), COPT 8.0.1 on CPU and on GPU. Barrier, presolve and crossover off,
+tolerance 1e-4; 7200 s per run; AMD Ryzen 9 3950X (32 threads), NVIDIA RTX
+5070 Ti; [`PROVENANCE.txt`](https://github.com/spoorendonk/mcfcg/blob/main/PROVENANCE.txt)
+pins the builds.
+
+Time is the shifted geometric mean of the wall clock in seconds, shift 10 s,
+with an unsolved run at 7200 s. A run is solved when it is certified optimal
+and matches the reference optimum to 1e-3. Path / tree is the ratio of the two
+means; above 1, tree is faster. Bold: the best value of a column.
+
+## Known issues
+
+- Intermodal runs with `--strategy pricer-heavy --bounded-pricing`, the other families with the defaults.
+- 20 of the 440 runs are not certified: 14 at the time limit, 5 after an LP the backend could not solve, 1 killed (MOSEK path, `Sydney`).
+- An uncertified run reports its Lagrangian lower bound (17 of 19), an upper bound (MOSEK path, `Philadelphia`) or `-inf` (cuOpt path, `Sydney`).
+- The cuOpt path master runs out of GPU memory on the high-commodity instances.
+- Times belong to this host; objectives of certified runs reproduce elsewhere.
+
+## By backend
+
+<!-- results-table:start -->
+| LP backend | Tree: time (s) | Tree: solved of 44 | Path: time (s) | Path: solved of 44 | Path / tree |
+|---|---:|---:|---:|---:|---:|
+| HiGHS | 31.8 | 43 | 57.9 | 38 | 1.82 |
+| MOSEK | 14.0 | **44** | 22.4 | 41 | 1.59 |
+| cuOpt | 15.2 | 43 | 21.9 | 40 | 1.44 |
+| COPT (CPU) | **11.5** | **44** | 22.1 | 41 | 1.93 |
+| COPT (GPU) | 14.1 | **44** | **20.0** | **42** | 1.42 |
+<!-- results-table:end -->
+
+## By family
+
+Time, with the solved count in parentheses.
+
+<!-- family-table:start -->
+| LP backend | Formulation | grid (15) | planar (10) | transportation (9) | intermodal (10) |
+|---|---|---:|---:|---:|---:|
+| HiGHS | tree | 10.8 (15) | 27.3 (9) | 204.5 (9) | 20.6 (10) |
+| HiGHS | path | 16.5 (15) | 38.7 (9) | 1005.5 (4) | 24.0 (10) |
+| MOSEK | tree | 2.5 (15) | 13.8 (10) | 76.9 (9) | 10.4 (10) |
+| MOSEK | path | 2.6 (15) | 11.3 (10) | 392.6 (6) | 10.9 (10) |
+| cuOpt | tree | 3.2 (15) | 18.5 (9) | 64.3 (9) | 12.4 (10) |
+| cuOpt | path | 2.3 (15) | 9.3 (10) | 389.2 (5) | 12.7 (10) |
+| COPT (CPU) | tree | 2.4 (15) | 10.4 (10) | 51.1 (9) | 10.1 (10) |
+| COPT (CPU) | path | 2.8 (15) | 12.0 (10) | 376.2 (6) | 9.8 (10) |
+| COPT (GPU) | tree | 2.6 (15) | 15.4 (10) | 67.0 (9) | 11.1 (10) |
+| COPT (GPU) | path | 2.4 (15) | 9.4 (10) | 309.4 (7) | 10.9 (10) |
+<!-- family-table:end -->
+
+## Reproduce
+
+```bash
+python3 scripts/results_table.py
+python3 scripts/benchmark_solvers.py --formulations path,tree --out runs/all.csv
+python3 scripts/check_reproduction.py runs/all.csv
+python3 scripts/benchmark_solvers.py --families grid --solvers highs --formulations path,tree --out runs/grid.csv
+python3 scripts/check_reproduction.py runs/grid.csv
+```

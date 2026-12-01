@@ -1,14 +1,10 @@
-```{include} ../README.md
-:relative-docs: docs/
-:relative-images:
-:end-before: <!-- docs/index.md leaves out the docs badge, from here -->
-```
+# mcfcg
 
 ```{include} ../README.md
 :relative-docs: docs/
 :relative-images:
-:start-after: <!-- to here. -->
-:end-before: <!-- docs/index.md puts the docs site's figure here. -->
+:start-after: <!-- docs:start -->
+:end-before: <!-- figure:start -->
 ```
 
 % Drawn by figures/make_planar.py from data/commalab/planar/planar150 and the
@@ -41,13 +37,14 @@ recovered from its arc costs, which are the arcs' squared lengths.
 ```{include} ../README.md
 :relative-docs: docs/
 :relative-images:
-:start-after: <!-- docs/index.md puts the docs site's figure here. -->
+:start-after: <!-- figure:end -->
 ```
 
 ```{toctree}
 :hidden:
 
-scripts/README
-results/README
-results/ablation/README
+quickref
+options
+results
+method
 ```

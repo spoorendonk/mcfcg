@@ -310,9 +310,9 @@ def draw_logo(inst: Instance, color: str, size: float, icon: bool) -> str:
     """
     edges = [e for e in inst.edges() if LOGO_NODE in e]
     around = {v for e in edges for v in e} - {LOGO_NODE}
-    heavy = size / (9 if icon else 13)
-    light = size / (11 if icon else 26)
-    radius = size / (9 if icon else 13)
+    heavy = size * 5 / 32 if icon else size / 13
+    light = size / 8 if icon else size / 26
+    radius = size / 7 if icon else size / 13
     frame = fit([inst.nodes[v] for v in around | {LOGO_NODE}], (size, size), radius)
     pos = {v: frame(inst.nodes[v]) for v in around | {LOGO_NODE}}
     body = []

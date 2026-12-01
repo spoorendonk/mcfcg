@@ -23,11 +23,14 @@ ROOT = Path(__file__).resolve().parent.parent
 def _describe() -> str:
     """The version the site is built from, for the sidebar and llms.txt.
 
-    A tag deploy names its tag (v1.0.0); a build from main names the tag it
-    follows and its commit: main (after v1.0.0, abc1234). The docs workflow
-    checks out the full history, without which git knows no tags. With no git,
-    CITATION.cff's version.
+    On a release tag, the tag (v0.1.0); after one, the last tag, a "+" and
+    the short commit: v0.1.0+ (abc1234). The docs workflow checks out the
+    full history, without which git knows no tags: CITATION.cff's version
+    then stands in for the tag, and with no git it is the version.
     """
+    citation = (ROOT / "CITATION.cff").read_text()
+    number = re.search(r'^version: "?v?([0-9.]+)"?', citation, re.MULTILINE)
+    fallback = f"v{number[1]}" if number else "unknown version"
     try:
         described = subprocess.run(
             ["git", "describe", "--tags", "--match", "v[0-9]*", "--always"],
@@ -39,21 +42,17 @@ def _describe() -> str:
     except (OSError, subprocess.CalledProcessError):
         described = ""
     if after := re.fullmatch(r"(.+)-\d+-g([0-9a-f]+)", described):
-        return f"main (after {after[1]}, {after[2]})"
+        return f"{after[1]}+ ({after[2]})"
     if re.fullmatch(r"[0-9a-f]+", described):  # no tag in the history
-        return f"main ({described})"
-    if described:
-        return described
-    citation = (ROOT / "CITATION.cff").read_text()
-    number = re.search(r'^version: "?v?([0-9.]+)"?', citation, re.MULTILINE)
-    return f"v{number[1]}" if number else "unknown version"
+        return f"{fallback}+ ({described})"
+    return described or fallback
 
 
 project = "mcfcg"
 author = "Simon Spoorendonk"
 copyright = "2026, Simon Spoorendonk"
 release = _describe()
-# The short form: the release's number, or that of the tag main follows.
+# The short form: the release's number, or that of the last tag.
 _number = re.search(r"\d+\.\d+\.\d+", release)
 version = _number[0] if _number else release
 
@@ -199,16 +198,6 @@ myst_heading_anchors = 3
 llms_txt_summary = f"{SUMMARY} This is the documentation of mcfcg {release}."
 # llms-full.txt concatenates the page sources, where the MyST includes stay
 # unexpanded: append what they render.
-llms_txt_code_files = [
-    f"+:../{f}"
-    for f in [
-        "README.md",
-        "scripts/README.md",
-        "results/README.md",
-        "results/ablation/README.md",
-        "results/ablation/families/README.md",
-        "results/ablation/backends/README.md",
-    ]
-]
+llms_txt_code_files = ["+:../README.md"]
 # For the same reason llms.txt links the rendered pages, not their sources.
 llms_txt_uri_template = "{base_url}{docname}.html"

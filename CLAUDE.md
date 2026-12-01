@@ -6,6 +6,22 @@
 <!-- wcp-declined: 913ba5bd4d6f LSP -->
 # Project: mcfcg
 
+## Quick reference
+
+```
+uv sync                                                    # pinned clang-format/clang-tidy, Sphinx
+cmake -B build -G Ninja -DCMAKE_INSTALL_MESSAGE=LAZY -DMCFCG_REQUIRE_LINT=ON
+cmake --build build -j$(nproc)
+GTEST_BRIEF=1 ctest --test-dir build --output-on-failure --progress -j$(nproc)   # the local gate
+ctest --test-dir build -LE lint -j$(nproc)                 # the gate without clang-tidy
+./build/mcfcg_cli data/commalab/grid/grid1 --formulation tree   # objective 827319, optimal 1
+ctest --test-dir build -R 'Benchmark|Results'              # benchmark smoke, results-table check
+python3 scripts/results_table.py                           # rewrite README/docs tables from the CSV
+.venv/bin/python -m sphinx -W -b html docs build/docs/html # docs site (ctest: docs_build)
+```
+
+Results: `results/cg_benchmark.csv` (release v0.1.0), pinned by `PROVENANCE.txt`; the docs page `docs/results.md` aggregates it and says how to reproduce.
+
 Column generation solver for minimum-cost multicommodity flow (MCF), with path-based and tree-based Dantzig-Wolfe decompositions.
 
 Navigation: LSP → narrow Grep → sliced Read.
@@ -31,7 +47,7 @@ GTEST_BRIEF=1 ctest --test-dir build --output-on-failure --progress -j$(nproc)
 
 `pre-push` runs these three blocks as the local CI (`## Tooling and Gates`), so keep them executable as written. The lint gate is part of the `test` block's ctest: `clang_format` and one `clang_tidy:<path>` test per translation unit, labelled `lint` (`## clang-tidy`). `ctest --test-dir build -L lint -j4` runs it alone, `-LE lint` skips it while iterating. `-G Ninja` is not cosmetic: pre-push reads the ninja dependency log to tidy only what a push changed. `-DMCFCG_REQUIRE_LINT=ON` makes a missing or wrongly versioned clang tool fail the configure, so a push cannot land unlinted (`## clang-tidy`). The `lint-every` block re-tidies every unit when the clang-tidy pin moves, since a new version can fire on code the push does not touch.
 
-**On macOS** the blocks need Homebrew's `cmake`, `ninja`, `uv` and `coreutils` (for `nproc`; stock macOS has none, and any `nproc` on PATH will do), plus the Xcode Command Line Tools; the README's `### macOS` lists them, and the tests that skip there and why.
+**On macOS** the blocks need Homebrew's `cmake`, `ninja`, `uv` and `coreutils` (for `nproc`; stock macOS has none, and any `nproc` on PATH will do), plus the Xcode Command Line Tools; `dev/README.md`'s `### macOS` lists them, and the tests that skip there and why.
 
 **The lint tools are pinned wheels:** run `uv sync` once per checkout (a linked worktree too) to put clang-format and clang-tidy 22.1.8 in `.venv/bin`, where the hooks and `cmake/Lint.cmake` look before PATH.
 
@@ -144,7 +160,7 @@ Git hooks live in `.githooks/` and are tracked; they came from [wcp](https://git
 - **commit-msg** — Conventional Commits, subject ≤72 chars. `fixup!`/`squash!`/`amend!` pass through so `git rebase --autosquash` works, and `type!:` marks a breaking change (both local edits to wcp's hook).
 - **pre-push** — refuses merge commits on the trunk and a HEAD without a review receipt (`## Self-Review`), then runs the `clean`/`build`/`test` blocks of `## Build & Test` in a fresh worktree of the pushed commit, outside this checkout, linting only what the push changed (`## clang-tidy`). That build fetches HiGHS and compiles it through ccache (when installed; a user-level ccache `base_dir` lets the fresh worktree hit), so a push takes minutes cold and much less warm. A push changing only `*.md` files (except the root CLAUDE.md, whose blocks are the CI's commands, any `README.md` and anything under `docs/`, which are the docs site's sources), the root LICENSE or the root `.gitignore` skips it.
 
-**The docs site** (`docs/`, Sphinx + Furo + MyST, served at https://spoorendonk.dk/mcfcg/) is the READMEs, included by thin stubs that mirror their paths under `docs/`, so their relative links between each other resolve. Its ctest test `docs_build` (label `docs`) builds it with `-W`; `uv sync` installs its `docs` group as a default group, and a configure under `-DMCFCG_REQUIRE_LINT=ON` without it fails. A README link to a repository file that is not a page (LICENSE, CITATION.cff, …) must be an absolute GitHub URL, or the `-W` build fails on `myst.xref_missing`. `.github/workflows/docs.yml` deploys on `workflow_dispatch` and `v*` tags only. `CLI.EndToEnd` runs `test/python/cli_test.py` against the built binaries and checks that every `--help` flag is in the README's CLI table.
+**The docs site** (`docs/`, Sphinx + Furo + MyST, served at https://spoorendonk.dk/mcfcg/) is the README, included by `docs/index.md` between the `docs:start` and `figure:start/end` markers, plus the user pages under `docs/` (quickref, options, results, method). Contributor material (build options, backends, hooks, the cuOpt fork, tests, instance provenance) is in `dev/README.md`, off the site: keep it there, not under `docs/`. The README links them as `docs/<page>.md`, which resolves on GitHub and, through `:relative-docs:`, on the site. The README's and `docs/results.md`'s results tables are generated by `scripts/results_table.py` from `results/cg_benchmark.csv` and checked by ctest `Results.Table`. Its ctest test `docs_build` (label `docs`) builds it with `-W`; `uv sync` installs its `docs` group as a default group, and a configure under `-DMCFCG_REQUIRE_LINT=ON` without it fails. A link from the README or a page to a repository file that is not a page (LICENSE, CITATION.cff, …) must be an absolute GitHub URL, or the `-W` build fails on `myst.xref_missing`. `.github/workflows/docs.yml` deploys on `workflow_dispatch` and `v*` tags only. `docs/options.md` is `mcfcg_cli --help` word for word, checked by ctest `Options.Doc`: change the help text in `src/main.cpp`, then run `python3 scripts/options_doc.py --binary build/mcfcg_cli`. Every option and default lives in `--help`. `CLI.EndToEnd` runs `test/python/cli_test.py` against the built binaries, and checks that the method page's feature table names only options `--help` has.
 
 **The lint is HiGHS-only.** The local CI configures with no optional backend, so `src/lp/{copt,cuopt,mosek}_solver.cpp` are not in its compile database and go unlinted at push. To lint those files, configure with the backend's `-DMCFCG_USE_*=ON` and run `ctest -L lint` by hand.
 

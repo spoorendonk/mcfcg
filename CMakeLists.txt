@@ -359,6 +359,33 @@ if(Python3_Interpreter_FOUND)
         ENVIRONMENT "MCFCG_CLI=$<TARGET_FILE:mcfcg_cli>;MCFCG_CLEAN=$<TARGET_FILE:mcfcg_clean>;MCFCG_CLI_SOLVERS=${_cli_solvers}"
         TIMEOUT 300
         FAIL_REGULAR_EXPRESSION "Ran 0 tests;skipped")
+    # The results tables in README.md and docs/results.md are generated from
+    # results/cg_benchmark.csv; fail when a page and the CSV disagree.
+    add_test(NAME Results.Table
+        COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/results_table.py --check)
+    # docs/options.md is mcfcg_cli --help word for word; scripts/options_doc.py
+    # without --check rewrites it.
+    add_test(NAME Options.Doc
+        COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/options_doc.py
+                --binary $<TARGET_FILE:mcfcg_cli> --check)
+    # A seconds-long slice of the benchmark behind that table: grid1 and grid2
+    # on HiGHS, both formulations, through the same harness and checker as a
+    # full reproduction. The harness needs GNU time, which macOS lacks.
+    if(EXISTS /usr/bin/time AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        set(_smoke ${CMAKE_CURRENT_BINARY_DIR}/benchmark_smoke)
+        add_test(NAME Benchmark.Smoke
+            COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/benchmark_solvers.py
+                    --binary $<TARGET_FILE:mcfcg_cli> --families grid --instances grid1,grid2
+                    --solvers highs --formulations path,tree --time-limit 60
+                    --out ${_smoke}/results.csv --logdir ${_smoke}/logs)
+        add_test(NAME Benchmark.SmokeCheck
+            COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/check_reproduction.py
+                    ${_smoke}/results.csv)
+        set_tests_properties(Benchmark.Smoke PROPERTIES
+            FIXTURES_SETUP benchmark_smoke TIMEOUT 120)
+        set_tests_properties(Benchmark.SmokeCheck PROPERTIES
+            FIXTURES_REQUIRED benchmark_smoke TIMEOUT 60)
+    endif()
 else()
     message(STATUS "Python3 interpreter not found — skipping Python.Scripts tests")
 endif()
