@@ -17,7 +17,7 @@ project(app LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)  # v0.1.0's target does not pass C++23 on
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(MCFCG_INSTALL_GIT_HOOKS OFF)  # else it sets core.hooksPath in the fetched copy
+set(MCFCG_INSTALL_GIT_HOOKS OFF)  # else v0.1.0 sets core.hooksPath in the fetched copy
 
 include(FetchContent)
 FetchContent_Declare(mcfcg
@@ -30,7 +30,8 @@ target_link_libraries(app PRIVATE mcfcg)
 ```
 
 - **Clone or submodule** in your source tree: `add_subdirectory(mcfcg)` replaces the `FetchContent` lines.
-- **First configure** fetches HiGHS and GoogleTest: it needs network access, zlib and a BLAS.
+- **First configure** fetches HiGHS: it needs network access, zlib and a BLAS.
+- **Only the library** is built: the tools `mcfcg_cli` and `mcfcg_clean` are targets outside `all`, built by name, and the tests are not configured. v0.1.0 still fetches GoogleTest and builds its tests and tools.
 - **`-march=native`** by default, tied to this CPU; `-DMCFCG_NATIVE_ARCH=OFF` builds portable code.
 - **Other LP backends**: `-DMCFCG_USE_COPT=ON`, `-DMCFCG_USE_MOSEK=ON` or `-DMCFCG_USE_CUOPT=ON`, each needing its SDK.
 

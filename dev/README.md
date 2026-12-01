@@ -52,6 +52,13 @@ add_executable(app main.cpp)
 target_link_libraries(app PRIVATE mcfcg)
 ```
 
+As a subproject (`PROJECT_IS_TOP_LEVEL` false) it defines the library and the
+two tools, `mcfcg_cli` and `mcfcg_clean`, kept out of the consumer's `all` and
+built by name, and stops there: no tests, no GoogleTest, no `cpp_example`, no
+lint or docs gates, and no `core.hooksPath`. v0.1.0 predates that: it builds
+all of them in `all` and sets the fetched clone's hooks path, hence
+`MCFCG_INSTALL_GIT_HOOKS OFF` above.
+
 ```cpp
 #include <cstdio>
 #include <exception>

@@ -25,8 +25,10 @@ option(MCFCG_INSTALL_GIT_HOOKS "Point this checkout's core.hooksPath at the trac
 # `cmake -B build` is the first thing anyone runs here. Idempotent, and it never
 # overwrites a value someone else set deliberately: only an unset hooksPath, or
 # one already pointing at .githooks, is touched.
-# EXISTS, not IS_DIRECTORY: in a linked worktree .git is a file.
-if(MCFCG_INSTALL_GIT_HOOKS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.git")
+# EXISTS, not IS_DIRECTORY: in a linked worktree .git is a file. Top level
+# only: FetchContent's clone has a .git too, and a consumer's configure has no
+# business setting that clone's hooks.
+if(MCFCG_INSTALL_GIT_HOOKS AND PROJECT_IS_TOP_LEVEL AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.git")
     find_package(Git QUIET)
     if(GIT_FOUND)
         execute_process(
@@ -276,6 +278,16 @@ target_compile_definitions(mcfcg_cli PRIVATE MCFCG_VERSION="${PROJECT_VERSION}")
 # Instance cleaning tool
 add_executable(mcfcg_clean src/clean.cpp)
 target_link_libraries(mcfcg_clean PRIVATE mcfcg)
+
+# A project that adds this one (FetchContent, add_subdirectory) came for the
+# library: it gets the two tools as targets to build by name, not in its `all`,
+# and none of what follows -- the tests, GoogleTest, the docs example, the lint
+# and docs gates. Those would cost it build time, add tests to its ctest, and
+# take target names (cpp_example) it may use itself.
+if(NOT PROJECT_IS_TOP_LEVEL)
+    set_target_properties(mcfcg_cli mcfcg_clean PROPERTIES EXCLUDE_FROM_ALL ON)
+    return()
+endif()
 
 # Tests
 enable_testing()
