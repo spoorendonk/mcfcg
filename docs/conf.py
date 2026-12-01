@@ -123,7 +123,8 @@ html_baseurl = "https://spoorendonk.dk/mcfcg/"
 # its own (cptp teal, mip-concurrent orange), and a logo and favicon cut from
 # the landing page's figure. figures/make_planar.py draws the figure and the
 # logos in these colours, and the favicon in FAVICON_ACCENT, an indigo between
-# them; change them there too.
+# them; figures/make_card.py paints the link cards' panel in ACCENT_LIGHT.
+# Change them there too.
 ACCENT_LIGHT = "#4338ca"
 ACCENT_DARK = "#818cf8"
 # GitHub's mark (Octicons mark-github, MIT), for the two links below.
@@ -203,7 +204,7 @@ SUMMARY = (
 )
 
 # Open Graph tags, so that a link to the site shows a card on LinkedIn and
-# elsewhere. The image is a PNG, as they render no SVG; figures/make_planar.py
+# elsewhere. The image is a PNG, as they render no SVG; figures/make_card.py
 # draws it, and its size is read from its PNG header.
 CARD = ROOT / "docs" / "figures" / "planar-card.png"
 CARD_WIDTH, CARD_HEIGHT = struct.unpack(">II", CARD.read_bytes()[16:24])
@@ -211,8 +212,8 @@ ogp_site_url = html_baseurl
 ogp_site_name = "mcfcg"
 ogp_image = "_static/planar-card.png"
 ogp_image_alt = (
-    "A planar network of 150 nodes with an optimal multicommodity flow: thicker "
-    "edges carry more, and the saturated ones are in full colour."
+    "mcfcg: column generation for minimum-cost multicommodity flow, beside a "
+    "planar network of 150 nodes with an optimal flow on it."
 )
 # The card is the committed PNG; no generated social cards (they need matplotlib).
 ogp_social_cards = {"enable": False}

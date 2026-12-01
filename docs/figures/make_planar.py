@@ -1,8 +1,8 @@
 """Draw the docs site's instance figure, logo and favicon from committed data.
 
-Run it from the repository root, with the `figures` group:
+Run it from the repository root (it needs nothing beyond Python):
 
-    uv run --only-group figures python docs/figures/make_planar.py
+    uv run python docs/figures/make_planar.py
 
 It draws the CommaLab instance planar150 and an optimal flow on it, and runs
 no solver, so every run draws the same files. It reads, next to itself:
@@ -25,19 +25,15 @@ landing page's figure, one per Furo colour mode: the instance's edges, as wide
 as their larger direction's flow (those without any thin and grey), the
 saturated ones in full colour),
 `logo-light.svg` and `logo-dark.svg` (the sidebar logo: LOGO_NODE of the
-figure with its neighbours), `favicon.svg` (the same), and `planar-card.png`
-(the light figure's marks on a white card, the image a link to the site shows
-on LinkedIn and elsewhere, which do not render SVG). The docs build uses the
-committed files and never runs this script; the captions in docs/index.md
-describe them.
+figure with its neighbours) and `favicon.svg` (the same). make_card.py then
+draws the link cards from the light figure. The docs build uses the committed
+files and never runs this script; the captions in docs/index.md describe them.
 """
 
 import csv
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-
-from PIL import Image, ImageColor, ImageDraw
 
 HERE = Path(__file__).resolve().parent
 PLANAR = HERE.parent.parent / "data" / "commalab" / "planar"
@@ -48,14 +44,8 @@ LOGO_NODE = 42
 
 FIGURE_SIZE = (640.0, 490.0)
 FIGURE_MARGIN = 10.0
-# The link-preview card: LinkedIn's 1.91:1 image, drawn SUPERSAMPLE times
-# larger and scaled down, so that its edges are smooth.
-CARD_SIZE = (1200, 627)
-CARD_MARGIN = 36.0
-CARD_BACKGROUND = "#ffffff"
-SUPERSAMPLE = 4
 
-# The figure's marks, on its FIGURE_SIZE canvas; the card scales them.
+# The figure's marks, on its FIGURE_SIZE canvas.
 MIN_WIDTH = 0.8
 MAX_WIDTH = 6.0
 IDLE_WIDTH = 0.6
@@ -283,24 +273,6 @@ def draw_figure(inst: Instance, pal: Palette) -> str:
     return svg(FIGURE_SIZE, f"{INSTANCE} with an optimal multicommodity flow", body)
 
 
-def draw_card(inst: Instance, pal: Palette) -> Image.Image:
-    """The figure's marks as a CARD_SIZE PNG on CARD_BACKGROUND."""
-    width, height = (side * SUPERSAMPLE for side in CARD_SIZE)
-    frame = fit(inst.nodes.values(), (width, height), CARD_MARGIN * SUPERSAMPLE)
-    unit = frame.scale / fit(inst.nodes.values(), FIGURE_SIZE, FIGURE_MARGIN).scale
-    pos = {v: frame(p) for v, p in inst.nodes.items()}
-
-    image = Image.new("RGB", (width, height), CARD_BACKGROUND)
-    # RGBA drawing on an RGB image blends, as the SVG's opacities do.
-    draw = ImageDraw.Draw(image, "RGBA")
-    for m in marks(inst, pal):
-        rgba = (*ImageColor.getrgb(m.color)[:3], round(255 * m.opacity))
-        draw.line([pos[v] for v in m.edge], fill=rgba, width=round(m.width * unit))
-    r = NODE_RADIUS * unit
-    for x, y in pos.values():
-        draw.ellipse((x - r, y - r, x + r, y + r), fill=pal.ink)
-    return image.resize(CARD_SIZE, Image.Resampling.LANCZOS)
-
 
 def draw_logo(inst: Instance, color: str, size: float, icon: bool) -> str:
     """LOGO_NODE and its neighbours, centred, with the edges between them.
@@ -333,7 +305,6 @@ def main() -> None:
         (HERE / f"planar-{mode}.svg").write_text(draw_figure(inst, pal))
         (HERE / f"logo-{mode}.svg").write_text(draw_logo(inst, pal.accent, 128.0, icon=False))
     (HERE / "favicon.svg").write_text(draw_logo(inst, FAVICON_ACCENT, 64.0, icon=True))
-    draw_card(inst, LIGHT).save(HERE / "planar-card.png", optimize=True)
     edges = inst.edges()
     print(
         f"{INSTANCE}: cost {cost:.10g}, {len(edges)} edges, "

@@ -29,9 +29,6 @@ docs = [
     "sphinxcontrib-pseudocode>=0.8.0",
     "sphinxext-opengraph>=0.13.0",
 ]
-# `figures` draws the landing page's figure (docs/figures/make_planar.py),
-# which the docs build never runs, so it is not a default group.
-figures = ["pillow>=12.0.0"]
 
 [tool.uv]
 package = false
