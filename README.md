@@ -1,11 +1,8 @@
-<p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/logo-dark.svg">
-  <img src="docs/figures/logo-light.svg" alt="" height="72">
-</picture></p>
-
 # mcfcg
 
 <!-- docs:start -->
+*Multi-commodity flow by column generation*
+
 [![Docs](https://img.shields.io/badge/docs-spoorendonk.dk%2Fmcfcg-4338ca.svg)](https://spoorendonk.dk/mcfcg/)
 [![arXiv](https://img.shields.io/badge/arXiv-2509.24656-b31b1b.svg)](https://arxiv.org/abs/2509.24656)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22058613.svg)](https://doi.org/10.5281/zenodo.22058613)

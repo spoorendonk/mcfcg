@@ -194,7 +194,7 @@ html_favicon = "figures/favicon.svg"
 
 # The site in a sentence: the landing page's description in link previews and
 # search results, and llms.txt's summary. The page's own first paragraph,
-# which they would take otherwise, is the README's badge row.
+# which they would take otherwise, is the README's subtitle.
 SUMMARY = (
     "mcfcg is a column generation solver for the minimum-cost multicommodity "
     "flow problem, with path-based and tree-based Dantzig-Wolfe decompositions: "
