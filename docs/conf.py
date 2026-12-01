@@ -318,7 +318,7 @@ class CommandBashLexer(BashLexer):
 
 def _name_pseudocode(app: Sphinx, doctree: Any) -> None:
     """Give each {pcode} block an id: numfig numbers only nodes that have one."""
-    std = app.env.domains.standard_domain
+    std = app.env.get_domain("std")  # not env.domains.standard_domain: Sphinx 8.2+
     for node in doctree.findall():
         if std.get_enumerable_node_type(node) == "pseudocode" and not node["ids"]:
             doctree.set_id(node)

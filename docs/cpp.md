@@ -4,6 +4,7 @@ The C++23 library, in namespace `mcfcg`.
 
 - Read an `Instance` with `read_commalab` or `read_tntp`, then call `solve_tree_cg` or `solve_path_cg` with a `CGParams`.
 - Most `CGParams` fields are the CLI's [options](options.md), with the same defaults; the CLI also logs every iteration.
+- This page describes main. v0.1.0, the tag below, lacks `unreachable_commodities` and the input checks: it solves an instance with a disconnected commodity without an error, and the tree master leaves that commodity out.
 
 ## Using it from CMake
 
@@ -53,7 +54,7 @@ int main(int argc, char** argv) {
 }
 ```
 
-On grid1 it prints `optimal`, the objective (827319.0) and the lower bound.
+On grid1 it prints `optimal`, the objective (about 827319.0) and the lower bound.
 
 ## Instances
 
@@ -90,11 +91,11 @@ its sink.
 | `strategy` | `CGStrategy::PricerLight` | `--strategy` |
 | `bounded_pricing` | `false` | `--bounded-pricing` |
 | `num_threads` | `0` (all) | `--threads` |
-| `pricing_batch_size` | `0` (all sources) | `--batch-size` |
+| `pricing_batch_size` | `0` (all sources; partial under `pricer-heavy`) | `--batch-size` |
 | `neg_rc_tol` | `-1e-3` | `--neg-rc-tol` |
 | `row_inactivity_threshold` | `5` | `--row-inactivity` |
-| `col_age_limit` | `5` (`0`: never) | `--col-age-limit` |
-| `max_cols_per_iter` | `50000` | |
+| `col_age_limit` | `5` (`0`: never; `pricer-heavy` never purges) | `--col-age-limit` |
+| `max_cols_per_iter` | `50000` (`pricer-heavy`: one per row) | |
 | `warm_start` | `true`: seed one column per row by a shortest-path sweep | |
 | `pricing_filter` | `false`: price only sources whose last paths cross a new capacity row (on under `pricer-heavy`) | |
 | `verbosity` | `Verbosity::Silent` (the CLI: `Iteration`) | |

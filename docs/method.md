@@ -30,7 +30,7 @@ Notation: $G=(V,A)$, arc cost $c_a$, capacity $u_a$ ($+\infty$ for an
 uncapacitated arc); commodity $k \in K$ sends $d_k$ from $o_k$ to $t_k$;
 $K_s = \{k : o_k = s\}$; $\pi$ the duals of the demand or convexity rows,
 $\mu_a \le 0$ those of the capacity rows; $\tau = $ `--neg-rc-tol`;
-$\epsilon = 10^{-4}$, the relative gap.
+$\delta = 10^{-4}$, the relative gap tolerance.
 
 ## Formulations
 
@@ -86,7 +86,7 @@ source the tree master is far smaller, and faster.
   \If{every source was priced}
     \State $LB \gets \max(LB, L(\mu))$
   \EndIf
-  \If{the gap $UB - LB$ is below $\epsilon \max(1, |UB|)$, or $C = \emptyset$ and $UB$ was updated in this iteration}
+  \If{the gap $UB - LB$ is below $\delta \max(1, |UB|)$, or $C = \emptyset$, no slack is basic and no row was added}
     \Return $UB$, optimal
   \EndIf
   \State grow the cost of basic slacks; purge idle columns and rows; add $C$
