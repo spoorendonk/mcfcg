@@ -1,0 +1,6 @@
+/* A tall MathJax display overflows its box by 3-5 px, and Furo's
+   .math-wrapper (overflow: auto) then shows a vertical scrollbar beside it;
+   keep the horizontal one for wide displays. */
+.math-wrapper {
+  overflow-y: hidden;
+}

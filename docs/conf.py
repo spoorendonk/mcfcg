@@ -189,6 +189,7 @@ html_static_path = [
     "figures/logo-dark.svg",
     "figures/planar-card.png",
 ]
+html_css_files = ["math.css"]
 html_favicon = "figures/favicon.svg"
 
 # The site in a sentence: the landing page's description in link previews and
