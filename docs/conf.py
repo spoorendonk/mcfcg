@@ -182,7 +182,7 @@ html_theme_options = {
 }
 # The logos and the link-preview card are named one by one, so that _static
 # gets no copy of the script; docs/_static holds the vendored MathJax and
-# pseudocode.js.
+# pseudocode.js, and math.css.
 html_static_path = [
     "_static",
     "figures/logo-light.svg",

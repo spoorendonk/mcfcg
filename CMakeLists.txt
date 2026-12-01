@@ -2,8 +2,7 @@ cmake_minimum_required(VERSION 3.21)  # find_program NO_CACHE (cmake/Lint.cmake)
 # VERSION is mcfcg's one version: `mcfcg_cli --version` prints it, and
 # test/python/version_test.py holds CITATION.cff, .zenodo.json, the README's
 # BibTeX and the FetchContent tags in docs/cpp.md and dev/README.md to it. Bump
-# them together
-# at a release.
+# them together at a release.
 project(mcfcg VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
