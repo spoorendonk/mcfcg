@@ -24,6 +24,7 @@ NAMED = [
     ("README.md", "BibTeX version", r"^ +version += \{([^}]*)\},?$"),
     ("docs/cpp.md", "FetchContent tag", r"^ +GIT_TAG +v([^\s)]+)\)$"),
     ("dev/README.md", "FetchContent tag", r"^ +GIT_TAG +v([^\s)]+)\)$"),
+    (".zenodo.json", "version", r'^\s*"version": "([^"]+)",?$'),
 ]
 
 

@@ -84,9 +84,9 @@ int main(int argc, char** argv) {
 }
 ```
 
-`solve_path_cg` takes the same arguments. As a subproject mcfcg also builds its
+`solve_path_cg` takes the same arguments. As a subproject v0.1.0 also builds its
 own command-line tools and tests, so build your target by name
-(`cmake --build build --target app`) to skip them.
+(`cmake --build build --target app`) to skip them; main builds only the library.
 
 ### macOS
 

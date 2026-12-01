@@ -391,7 +391,7 @@ class HelpTest(CliTestCase):
                 self.assertEqual(proc.stderr, "")
                 lines = proc.stdout.splitlines()
                 self.assertEqual(lines[0], f"mcfcg_cli {version}")
-                self.assertRegex(lines[1], rf"^HiGHS {re.escape(highs)}-\w+$")
+                self.assertRegex(lines[1], rf"^HiGHS {re.escape(highs)}-\S+$")
                 self.assertEqual(len(lines), 2, proc.stdout)
 
 

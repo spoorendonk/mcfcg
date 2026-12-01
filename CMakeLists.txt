@@ -1,7 +1,8 @@
 cmake_minimum_required(VERSION 3.21)  # find_program NO_CACHE (cmake/Lint.cmake)
 # VERSION is mcfcg's one version: `mcfcg_cli --version` prints it, and
-# test/python/version_test.py holds CITATION.cff, the README's BibTeX and the
-# FetchContent tags in docs/cpp.md and dev/README.md to it. Bump them together
+# test/python/version_test.py holds CITATION.cff, .zenodo.json, the README's
+# BibTeX and the FetchContent tags in docs/cpp.md and dev/README.md to it. Bump
+# them together
 # at a release.
 project(mcfcg VERSION 0.1.0 LANGUAGES C CXX)
 
@@ -367,9 +368,11 @@ if(Python3_Interpreter_FOUND)
                 -s ${PROJECT_SOURCE_DIR}/test/python -p "*_test.py")
     # Python >= 3.12 exits 5 on an empty discovery, but 3.11 and older exit 0 --
     # a renamed file or a broken -p would pass having run nothing. Assert the
-    # count too. TIMEOUT bounds the teardown paths, which wait on flush windows.
+    # count too. TIMEOUT bounds the teardown paths, which wait on flush windows,
+    # and covers timeout_memory_test's retries at its longest grace on a loaded
+    # host (two cells of up to ~90 s each).
     set_tests_properties(Python.Scripts PROPERTIES
-        TIMEOUT 300
+        TIMEOUT 600
         FAIL_REGULAR_EXPRESSION "Ran 0 tests")
     # The CLI tools end to end (test/python/cli_test.py): solves, --stats-only,
     # --write-mps and mcfcg_clean, on every LP backend compiled in. Python.Scripts

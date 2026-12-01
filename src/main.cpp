@@ -23,6 +23,7 @@
 #include "mcfcg/cg/tree_cg.h"
 #include "mcfcg/cg/tree_master.h"
 #include "mcfcg/instance.h"
+#include "mcfcg/lp/lp_solver.h"
 #include "mcfcg/source/source_lp.h"
 
 // Demand coefficients for TNTP instances (from paper's coefs.csv). A constexpr
