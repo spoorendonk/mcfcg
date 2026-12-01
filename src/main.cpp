@@ -25,6 +25,7 @@
 #include "mcfcg/instance.h"
 #include "mcfcg/lp/lp_solver.h"
 #include "mcfcg/source/source_lp.h"
+#include "mcfcg_version.h"  // generated: cmake/Version.cmake
 
 // Demand coefficients for TNTP instances (from paper's coefs.csv). A constexpr
 // table, not a static map, so no static initializer can throw.
@@ -138,7 +139,8 @@ static void print_usage(std::FILE* out) {
 }
 
 // MCFCG_VERSION is CMakeLists.txt's project(VERSION), which
-// test/python/version_test.py holds to CITATION.cff's; the HiGHS line is the
+// test/python/version_test.py holds to CITATION.cff's, with `+ (<commit>)`
+// off the release tag (cmake/Version.cmake); the HiGHS line is the
 // version field of its [lp-config] banner.
 static void print_version() {
     std::printf("mcfcg_cli %s\nHiGHS %s\n", MCFCG_VERSION, mcfcg::highs_version().c_str());

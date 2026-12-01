@@ -78,7 +78,6 @@ FetchContent_Declare(
     GIT_REPOSITORY https://github.com/ERGO-Code/HiGHS.git
     GIT_TAG v1.16.0
 )
-set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(HIGHS_BUILD_CXX ON CACHE BOOL "" FORCE)
 set(HIPO ON CACHE BOOL "" FORCE)
 # HiPO's numerical backend (SuiteSparse AMD, METIS, SPARSEPAK/RCM, BLAS) ships in
@@ -124,14 +123,27 @@ if(NOT APPLE)
     endif()
     message(STATUS "BLAS for HiPO: ${BLAS_LIBRARIES}")
 endif()
-set(BUILD_TESTING_ORIG ${BUILD_TESTING})
-set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
-set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
-FetchContent_MakeAvailable(highs)
-set(BUILD_TESTING ${BUILD_TESTING_ORIG} CACHE BOOL "" FORCE)
+# HiGHS is built static, without its tests and examples. Those three switches
+# are names every project shares, so they are normal variables of this
+# function's scope: HiGHS (cmake_minimum_required 3.15, so option() keeps a
+# normal variable, CMP0077) sees them, and a project that adds this one keeps
+# its own cache values.
+function(mcfcg_add_highs)
+    set(BUILD_SHARED_LIBS OFF)
+    set(BUILD_TESTING OFF)
+    set(BUILD_EXAMPLES OFF)
+    FetchContent_MakeAvailable(highs)
+endfunction()
+mcfcg_add_highs()
+# Only the library is linked. HiGHS' own `highs` program (target highs-bin,
+# build/bin/highs) is for scripts/benchmark_mps.py, which builds it by name.
+if(TARGET highs-bin)
+    set_target_properties(highs-bin PROPERTIES EXCLUDE_FROM_ALL ON)
+endif()
 
 # mcfcg library
-add_library(mcfcg
+# STATIC whatever BUILD_SHARED_LIBS says: it links the static HiGHS above.
+add_library(mcfcg STATIC
     src/connectivity.cpp
     src/io/commalab_reader.cpp
     src/io/commalab_writer.cpp
@@ -273,7 +285,18 @@ endif()
 # CLI
 add_executable(mcfcg_cli src/main.cpp)
 target_link_libraries(mcfcg_cli PRIVATE mcfcg)
-target_compile_definitions(mcfcg_cli PRIVATE MCFCG_VERSION="${PROJECT_VERSION}")
+# --version: project(VERSION), plus the commit off the release tag
+# (cmake/Version.cmake), regenerated at every build of mcfcg_cli.
+set(_version_args -DSOURCE_DIR=${PROJECT_SOURCE_DIR} -DVERSION=${PROJECT_VERSION}
+    -DOUT=${PROJECT_BINARY_DIR}/generated/mcfcg_version.h
+    -P ${PROJECT_SOURCE_DIR}/cmake/Version.cmake)
+execute_process(COMMAND ${CMAKE_COMMAND} ${_version_args} COMMAND_ERROR_IS_FATAL ANY)
+add_custom_target(mcfcg_version
+    COMMAND ${CMAKE_COMMAND} ${_version_args}
+    BYPRODUCTS ${PROJECT_BINARY_DIR}/generated/mcfcg_version.h
+    VERBATIM)
+add_dependencies(mcfcg_cli mcfcg_version)
+target_include_directories(mcfcg_cli PRIVATE ${PROJECT_BINARY_DIR}/generated)
 
 # Instance cleaning tool
 add_executable(mcfcg_clean src/clean.cpp)

@@ -439,8 +439,8 @@ Prerequisites:
   The dumps are gitignored (`*.mps.gz`) as derived data, not committed. The
   published set of 35 is about 26 GB, of which BUS-2632-0 is 16.8 and Sydney 4.9
   (`PROVENANCE.txt`).
-- Native solver binaries. HiGHS needs no setup: `cmake --build build` produces a
-  HiPO-capable `build/bin/highs` (same patched source and
+- Native solver binaries. HiGHS needs no setup: `cmake --build build --target
+  highs-bin` builds a HiPO-capable `build/bin/highs` (same source and
   `-DBUILD_SHARED_EXTRAS_LIB=OFF` as the linked library), which is the default —
   a stock 1.15.x CLI aborts HiPO with `features unavailable: amd, blas, metis,
   rcm`, so `$HIGHS_BIN` and the `PATH`/`/usr/local` fallbacks are for a binary you
