@@ -427,7 +427,7 @@ find_program(MCFCG_DOCS_PYTHON NAMES python3 python
     HINTS "${CMAKE_CURRENT_SOURCE_DIR}/.venv/bin" NAMES_PER_DIR NO_CACHE)
 if(MCFCG_DOCS_PYTHON)
     execute_process(COMMAND "${MCFCG_DOCS_PYTHON}" -c
-        "import furo, myst_parser, sphinx, sphinx_llms_txt, sphinxext.opengraph"
+        "import furo, myst_parser, sphinx, sphinx_llms_txt, sphinxcontrib.pseudocode, sphinxext.opengraph"
         RESULT_VARIABLE _docs_python_status OUTPUT_QUIET ERROR_QUIET)
 endif()
 if(MCFCG_DOCS_PYTHON AND _docs_python_status EQUAL 0)

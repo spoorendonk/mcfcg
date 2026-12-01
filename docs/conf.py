@@ -98,7 +98,10 @@ extensions = [
 #   603be2a345786dd56af3411bd240627dac5f3ac0), the CSS without its @import of
 #   KaTeX's CSS from cdnjs: fonts.css gives the KaTeX font names it uses to
 #   MathJax's fonts instead, and colors.css its black rules the text's colour.
-#   fallback.js shows a block's LaTeX source when rendering it throws.
+#   fallback.js shows a block's LaTeX source when rendering it throws (a
+#   parse error, pseudocode.js missing). Sphinx loads MathJax only on a page
+#   with other math, as the method page has: without it a block shows its
+#   $...$ as text, which no build warns of.
 # The extension loads pseudocode.js from jsDelivr's @latest; _use_local_pseudocode
 # swaps in these files.
 mathjax_path = "mathjax/tex-chtml.js"

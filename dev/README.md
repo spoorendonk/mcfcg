@@ -212,12 +212,12 @@ The test `Results.Table` checks that the results tables in the README and on
 the results page match `results/cg_benchmark.csv`, and `Benchmark.Smoke` runs
 grid1 and grid2 on HiGHS, both formulations, through the benchmark harness
 and `check_reproduction.py` (Linux only: the harness needs GNU time).
-`Options.Doc` checks that the options page is `mcfcg_cli --help` word for word;
+`Options.Doc` checks that the options page's block is `mcfcg_cli --help` word for word;
 after changing the help text, run
 `python3 scripts/options_doc.py --binary build/mcfcg_cli` and commit the page.
 
 The documentation site is the README and the user pages under `docs/`
-(quick reference, options, results, method), built by Sphinx; this directory
+(quick reference, options, C++, results, method), built by Sphinx; this directory
 is not part of it. The test `docs_build` (`ctest --test-dir build -L docs`) builds it
 warning-free; to build it by hand:
 

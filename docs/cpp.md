@@ -3,7 +3,7 @@
 The C++23 library, in namespace `mcfcg`.
 
 - Read an `Instance` with `read_commalab` or `read_tntp`, then call `solve_tree_cg` or `solve_path_cg` with a `CGParams`.
-- `CGParams`' fields are the CLI's [options](options.md), with the same defaults.
+- Most `CGParams` fields are the CLI's [options](options.md), with the same defaults; the CLI also logs every iteration.
 
 ## Using it from CMake
 
@@ -42,6 +42,10 @@ A complete `main.cpp`; run it with an instance file, such as `data/commalab/grid
 #include "mcfcg/instance.h"
 
 int main(int argc, char** argv) {
+    if (argc != 2) {
+        std::fprintf(stderr, "usage: %s <commalab-file>\n", argv[0]);
+        return 1;
+    }
     const mcfcg::Instance inst = mcfcg::read_commalab(argv[1]);
     const mcfcg::CGResult r = mcfcg::solve_tree_cg(inst, {.time_limit_seconds = 60.0});
     std::printf("%s %.6f (lower bound %.6f)\n", r.optimal ? "optimal" : "stopped",
@@ -91,7 +95,9 @@ its sink.
 | `row_inactivity_threshold` | `5` | `--row-inactivity` |
 | `col_age_limit` | `5` (`0`: never) | `--col-age-limit` |
 | `max_cols_per_iter` | `50000` | |
-| `verbosity` | `Verbosity::Silent` | |
+| `warm_start` | `true`: seed one column per row by a shortest-path sweep | |
+| `pricing_filter` | `false`: price only sources whose last paths cross a new capacity row (on under `pricer-heavy`) | |
+| `verbosity` | `Verbosity::Silent` (the CLI: `Iteration`) | |
 | `solver_factory` | empty: HiGHS | `--solver` |
 
 `solver_factory` returns a `std::unique_ptr<LPSolver>`: `create_lp_solver()`
