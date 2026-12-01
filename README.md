@@ -67,21 +67,23 @@ formulation is the paper's. Pseudo-code and the iteration log: [method](docs/met
 ## Results
 
 <!-- results-table:start -->
-| LP backend | Tree: time (s) | Tree: solved of 44 | Path: time (s) | Path: solved of 44 | Path / tree |
-|---|---:|---:|---:|---:|---:|
-| HiGHS | 31.8 | 43 | 57.9 | 38 | 1.82 |
-| MOSEK | 14.0 | **44** | 22.4 | 41 | 1.59 |
-| cuOpt | 15.2 | 43 | 21.9 | 40 | 1.44 |
-| COPT (CPU) | **11.5** | **44** | 22.1 | 41 | 1.93 |
-| COPT (GPU) | 14.1 | **44** | **20.0** | **42** | 1.42 |
+| LP backend | Tree: time (s) | Tree: solved of 44 | Path: time (s) | Path: solved of 44 | Path / tree (95% CI) | Tree faster / tied / slower |
+|---|---:|---:|---:|---:|---:|---:|
+| HiGHS | 31.8 | 43 | 57.9 | 38 | 1.82 (1.45–2.36) | 28 / 15 / 1 |
+| MOSEK | 14.0 | **44** | 22.4 | 41 | 1.59 (1.12–2.33) | 15 / 24 / 5 |
+| cuOpt | 15.2 | 43 | 21.9 | 40 | 1.44 (0.88–2.31) | 8 / 26 / 10 |
+| COPT (CPU) | **11.5** | **44** | 22.1 | 41 | 1.93 (1.33–2.80) | 15 / 25 / 4 |
+| COPT (GPU) | 14.1 | **44** | **20.0** | **42** | 1.42 (0.92–2.20) | 10 / 24 / 10 |
 <!-- results-table:end -->
 
 - **Setup:** 44 instances (grid 15, planar 10, transportation 9, intermodal
   10), 7200 s limit, AMD Ryzen 9 3950X (32 threads) and RTX 5070 Ti, release v0.1.0.
 - **Metric:** shifted geometric mean in seconds (shift 10 s), unsolved at the
-  limit; solved is certified optimal and matching the reference.
-- **Claim:** tree beats path on every backend, 1.4 to 1.9 times, and solves 43
-  or 44 instances to path's 38 to 42.
+  limit; solved is certified optimal and matching the reference. Path / tree:
+  ratio of the means, 95% paired bootstrap interval; tied within 5%.
+- **Claim:** tree's mean is lower on every backend, 1.4 to 1.9 times, with the
+  interval above 1 on HiGHS, MOSEK and COPT (CPU), and tree solves 43 or 44
+  instances to path's 38 to 42.
 - **Caveat:** intermodal runs with `--strategy pricer-heavy --bounded-pricing`;
   20 of the 440 runs are not certified ([known issues](docs/results.md#known-issues)).
 

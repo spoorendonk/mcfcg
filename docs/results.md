@@ -6,7 +6,7 @@
 - **Host:** AMD Ryzen 9 3950X (32 threads), NVIDIA RTX 5070 Ti; 7200 s per run; builds pinned in [`PROVENANCE.txt`](https://github.com/spoorendonk/mcfcg/blob/main/PROVENANCE.txt).
 - **Time:** shifted geometric mean of the wall clock in seconds, shift 10 s, an unsolved run at 7200 s.
 - **Solved:** certified optimal and within 1e-3 of the reference optimum.
-- **Path / tree:** the ratio of the two means; above 1, tree is faster. Bold: best in its column.
+- **Path / tree:** the ratio of the two means, above 1 when tree's is lower, with a 95% percentile interval from 10,000 paired bootstrap resamples of the instances. Tree faster / tied / slower counts instances; tied is shifted times within 5% of each other. Bold: best in its column.
 
 ## Known issues
 
@@ -19,13 +19,13 @@
 ## By backend
 
 <!-- results-table:start -->
-| LP backend | Tree: time (s) | Tree: solved of 44 | Path: time (s) | Path: solved of 44 | Path / tree |
-|---|---:|---:|---:|---:|---:|
-| HiGHS | 31.8 | 43 | 57.9 | 38 | 1.82 |
-| MOSEK | 14.0 | **44** | 22.4 | 41 | 1.59 |
-| cuOpt | 15.2 | 43 | 21.9 | 40 | 1.44 |
-| COPT (CPU) | **11.5** | **44** | 22.1 | 41 | 1.93 |
-| COPT (GPU) | 14.1 | **44** | **20.0** | **42** | 1.42 |
+| LP backend | Tree: time (s) | Tree: solved of 44 | Path: time (s) | Path: solved of 44 | Path / tree (95% CI) | Tree faster / tied / slower |
+|---|---:|---:|---:|---:|---:|---:|
+| HiGHS | 31.8 | 43 | 57.9 | 38 | 1.82 (1.45–2.36) | 28 / 15 / 1 |
+| MOSEK | 14.0 | **44** | 22.4 | 41 | 1.59 (1.12–2.33) | 15 / 24 / 5 |
+| cuOpt | 15.2 | 43 | 21.9 | 40 | 1.44 (0.88–2.31) | 8 / 26 / 10 |
+| COPT (CPU) | **11.5** | **44** | 22.1 | 41 | 1.93 (1.33–2.80) | 15 / 25 / 4 |
+| COPT (GPU) | 14.1 | **44** | **20.0** | **42** | 1.42 (0.92–2.20) | 10 / 24 / 10 |
 <!-- results-table:end -->
 
 ## By family

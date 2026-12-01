@@ -57,6 +57,32 @@ class MetricTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             rt.cells([row(), row()], lambda r: r["solver"])
 
+    def test_paired_ratio_interval_and_counts(self):
+        # Every instance with the same ratio: the interval collapses onto it.
+        same = [(30.0, 10.0)] * 5
+        r, lo, hi = rt.ratio_ci(same, resamples=200)
+        self.assertAlmostEqual(r, 3.0)
+        self.assertAlmostEqual(lo, 3.0)
+        self.assertAlmostEqual(hi, 3.0)
+        # Unequal ratios: the point is the ratio of the shifted means, the
+        # interval contains it and is the same for the same seed.
+        pairs = [(30.0, 10.0), (10.0, 10.0), (90.0, 10.0), (5.0, 6.0)]
+        r, lo, hi = rt.ratio_ci(pairs, resamples=500)
+        means = [rt.sgm([p for p, _ in pairs]), rt.sgm([t for _, t in pairs])]
+        self.assertAlmostEqual(r, means[0] / means[1])
+        self.assertLess(lo, r)
+        self.assertLess(r, hi)
+        self.assertEqual(rt.ratio_ci(pairs, resamples=500), (r, lo, hi))
+        # Tied within 5% of the shifted times: 10 vs 10.9 shifted is 20 vs 20.9.
+        self.assertEqual(rt.faster_tied_slower(
+            [(30.0, 10.0), (10.9, 10.0), (10.0, 30.0), (7200.0, 7200.0)]), (1, 2, 1))
+
+    def test_pairs_need_both_formulations(self):
+        with self.assertRaises(ValueError):
+            rt.paired([row(form="path"), row(form="tree", instance="g2")], "highs")
+        self.assertEqual(rt.paired([row(form="path", time="3"), row(time="2")], "highs"),
+                         [(3.0, 2.0)])
+
     def test_family_count_differing_from_the_header_refused(self):
         rows = [r for r in rt.load(rt.DEFAULT_CSV)
                 if not (r["solver"] == "mosek" and r["formulation"] == "path"

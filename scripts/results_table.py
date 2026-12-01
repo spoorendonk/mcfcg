@@ -9,6 +9,10 @@ geometric mean of the wall-clock time and the number of instances solved.
   objective matches the reference optimum (`pass`).
 - The mean is shifted by 10 s: exp(mean(log(t + 10))) - 10.
 - A run that is not solved enters the mean at the 7200 s time limit.
+- Path / tree is the ratio of the two means, with a 95% percentile interval
+  from 10,000 paired bootstrap resamples of the instances (seeded, so the
+  tables are reproducible), and per instance whether tree is faster, tied or
+  slower: tied when the shifted times are within 5% of each other.
 
 Each table sits between a pair of markers in its page,
 `<!-- <name>:start -->` and `<!-- <name>:end -->`; this script replaces what is
@@ -24,6 +28,7 @@ import argparse
 import csv
 import math
 import os
+import random
 import sys
 from collections import defaultdict
 
@@ -32,6 +37,9 @@ DEFAULT_CSV = os.path.join(REPO, "results", "cg_benchmark.csv")
 
 SHIFT = 10.0
 TIME_LIMIT = 7200.0
+RESAMPLES = 10_000
+SEED = 2509_24656  # the paper's arXiv number
+TIE = 1.05  # shifted times within 5% of each other are a tie
 
 # Display order and names, as in the paper.
 BACKENDS = [
@@ -104,6 +112,50 @@ def aggregate(rows):
     return out
 
 
+def paired(rows, solver):
+    """[(path time, tree time)] per instance for one backend, charged as in the mean."""
+    groups = cells(rows, lambda r: (r["solver"], r["family"], r["instance"]))
+    pairs = []
+    for (s, _, instance), group in sorted(groups.items()):
+        if s != solver:
+            continue
+        by_form = {r["formulation"]: r for r in group}
+        if set(by_form) != set(FORMULATIONS):
+            raise ValueError(f"{solver}/{instance}: not one run per formulation")
+        pairs.append((charged_time(by_form["path"]), charged_time(by_form["tree"])))
+    return pairs
+
+
+def ratio_ci(pairs, resamples=RESAMPLES, seed=SEED):
+    """Path / tree ratio of the means, and its 95% paired percentile bootstrap.
+
+    A resample draws len(pairs) instances with replacement, keeping each
+    instance's two times together. Indices come from random() alone, whose
+    sequence for a seed is stable across Python versions.
+    """
+    logs = [(math.log(p + SHIFT), math.log(t + SHIFT)) for p, t in pairs]
+    n = len(logs)
+
+    def ratio(sample):
+        path = math.exp(sum(lp for lp, _ in sample) / n) - SHIFT
+        tree = math.exp(sum(lt for _, lt in sample) / n) - SHIFT
+        return path / tree
+
+    rng = random.Random(seed)
+    boot = sorted(ratio([logs[int(rng.random() * n)] for _ in range(n)])
+                  for _ in range(resamples))
+    lo = boot[int(0.025 * resamples)]
+    hi = boot[int(0.975 * resamples) - 1]
+    return ratio(logs), lo, hi
+
+
+def faster_tied_slower(pairs):
+    """Instances where tree is faster, tied, slower (shifted times, TIE apart)."""
+    faster = sum((p + SHIFT) > TIE * (t + SHIFT) for p, t in pairs)
+    slower = sum((t + SHIFT) > TIE * (p + SHIFT) for p, t in pairs)
+    return faster, len(pairs) - faster - slower, slower
+
+
 def bold_if(text, best):
     return f"**{text}**" if best else text
 
@@ -115,8 +167,9 @@ def aggregate_table(rows):
     best_solved = {f: max(agg[(s, f)][1] for s, _ in BACKENDS) for f in FORMULATIONS}
     lines = [
         f"| LP backend | Tree: time (s) | Tree: solved of {n} "
-        f"| Path: time (s) | Path: solved of {n} | Path / tree |",
-        "|---|---:|---:|---:|---:|---:|",
+        f"| Path: time (s) | Path: solved of {n} | Path / tree (95% CI) "
+        f"| Tree faster / tied / slower |",
+        "|---|---:|---:|---:|---:|---:|---:|",
     ]
     for solver, name in BACKENDS:
         cols = [name]
@@ -124,7 +177,12 @@ def aggregate_table(rows):
             t, k, _ = agg[(solver, form)]
             cols.append(bold_if(f"{t:.1f}", round(t, 1) == best_time[form]))
             cols.append(bold_if(str(k), k == best_solved[form]))
-        cols.append(f"{agg[(solver, 'path')][0] / agg[(solver, 'tree')][0]:.2f}")
+        pairs = paired(rows, solver)
+        r, lo, hi = ratio_ci(pairs)
+        if not math.isclose(r, agg[(solver, "path")][0] / agg[(solver, "tree")][0]):
+            raise ValueError(f"{solver}: the paired ratio is not the ratio of the means")
+        cols.append(f"{r:.2f} ({lo:.2f}–{hi:.2f})")
+        cols.append(" / ".join(str(c) for c in faster_tied_slower(pairs)))
         lines.append("| " + " | ".join(cols) + " |")
     return "\n".join(lines)
 
