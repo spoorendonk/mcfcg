@@ -69,3 +69,9 @@ too), a failed --write-mps or a backend that cannot start, with no result
 row.
 ```
 <!-- mcfcg_cli --help: end -->
+
+## Input formats
+
+- **CommaLab** (any name, `.gz` allowed): vertex, arc and commodity counts, then `from to cost capacity` per arc (capacity < 0: none), then `source sink demand` per commodity; vertices from 1 ([UniPi](https://commalab.di.unipi.it/datasets/mmcf/)).
+- **TNTP** (`*_net.tntp[.gz]`, trips in `*_trips.tntp[.gz]`): cost is `free_flow_time`, demands divided by the city's coefficient, built in for nine cities, else `--coef` ([TransportationNetworks](https://github.com/bstabler/TransportationNetworks)).
+- **Data:** `data/` holds the benchmark instances: grid and planar (CommaLab), transportation (TNTP), intermodal (CommaLab, [Lienkamp and Schiffer, 2024](https://doi.org/10.1016/j.ejor.2023.09.019)).

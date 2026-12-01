@@ -344,12 +344,13 @@ class ReadmeTest(CliTestCase):
         self.assertAlmostEqual(float(got[4]) / float(want[4]), 1.0, delta=1e-6)
 
 
-    # The README's C++ example (ctest builds it as readme_example), run on the
-    # same instance: it must exit 0 and print the shown objective, to 1e-6.
-    def test_readme_cpp_example_solves_grid1(self):
-        example = os.environ.get("MCFCG_README_EXAMPLE", "")
+    # The C++ reference page's example (ctest builds it as cpp_example), run on
+    # the README's instance: it must exit 0 and print the README's objective,
+    # to 1e-6.
+    def test_cpp_page_example_solves_grid1(self):
+        example = os.environ.get("MCFCG_CPP_EXAMPLE", "")
         if not example:
-            self.skipTest("MCFCG_README_EXAMPLE not set")
+            self.skipTest("MCFCG_CPP_EXAMPLE not set")
         with open(os.path.join(REPO, "README.md")) as f:
             shown = re.search(r"```console\n\$ .*?\n.*?\n(.*?)\n```", f.read(), re.DOTALL)
         self.assertIsNotNone(shown)

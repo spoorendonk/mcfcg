@@ -24,6 +24,9 @@ docs = [
     "myst-parser>=4.0.1",
     "sphinx>=8.1.3",
     "sphinx-llms-txt>=0.7.1",
+    # Its wheel also installs top-level `docs` and `tests` packages: keep it
+    # in this group, never in one a Python package of ours would depend on.
+    "sphinxcontrib-pseudocode>=0.8.0",
     "sphinxext-opengraph>=0.13.0",
 ]
 # `figures` draws the landing page's figure (docs/figures/make_planar.py),

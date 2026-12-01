@@ -5,7 +5,8 @@ multicommodity flow problem. The path decomposition is the classical one
 ([Ford and Fulkerson, 1958](https://doi.org/10.1287/mnsc.5.1.97)); the tree
 decomposition, one column per source, is
 [the paper's](https://arxiv.org/abs/2509.24656). The tree model is on the
-[front page](index.md#problem).
+[front page](index.md#problem). The algorithms show each method's core and
+leave out guards, tolerances, caps and bookkeeping, which are in the source.
 
 | Feature | Option | Default | Values |
 |---|---|---|---|
@@ -28,7 +29,8 @@ the formulation is `solve_path_cg` or `solve_tree_cg`, the backend
 Notation: $G=(V,A)$, arc cost $c_a$, capacity $u_a$ ($+\infty$ for an
 uncapacitated arc); commodity $k \in K$ sends $d_k$ from $o_k$ to $t_k$;
 $K_s = \{k : o_k = s\}$; $\pi$ the duals of the demand or convexity rows,
-$\mu_a \le 0$ those of the capacity rows; $\tau = $ `--neg-rc-tol`.
+$\mu_a \le 0$ those of the capacity rows; $\tau = $ `--neg-rc-tol`;
+$\epsilon = 10^{-4}$, the relative gap.
 
 ## Formulations
 
@@ -65,21 +67,36 @@ source the tree master is far smaller, and faster.
 
 ## Column generation loop
 
-```text
-seed the master: one column per row, from a shortest-path sweep
-UB ← +∞, LB ← −∞
-for it = 1 .. max-iters, while the time limit is not reached:
-    solve the master LP; read π, μ
-    add a capacity row for every arc whose LP flow exceeds u_a by > 1e-4
-    if no slack is basic and no row was added: UB ← min(UB, LP objective)
-    if pricer-heavy and rows were added: next iteration
-    C ← price(π, μ)
-    if every source was priced: LB ← max(LB, L(μ))
-    if UB − LB < 1e-4 · max(1, |UB|): return optimal UB
-    if C = ∅ and UB was updated this iteration: return optimal UB
-    grow the cost of basic slacks; purge idle columns and rows; add C
-return UB if finite, else LB                 (not certified)
+```{pcode}
+\begin{algorithm}
+\caption{Column generation}
+\begin{algorithmic}
+\State seed the master with one column per row, from a shortest-path sweep
+\State $UB \gets +\infty$; $LB \gets -\infty$
+\For{$it = 1, \dots,$ max-iters, until the time limit}
+  \State solve the master LP; read $\pi, \mu$
+  \State add a capacity row for every arc whose LP flow exceeds $u_a$
+  \If{no slack is basic and no row was added}
+    \State $UB \gets \min(UB, \text{LP objective})$
+  \EndIf
+  \If{pricer-heavy and rows were added}
+    \State go to the next iteration
+  \EndIf
+  \State $C \gets$ \Call{Price}{$\pi, \mu$}
+  \If{every source was priced}
+    \State $LB \gets \max(LB, L(\mu))$
+  \EndIf
+  \If{the gap $UB - LB$ is below $\epsilon \max(1, |UB|)$, or $C = \emptyset$ and $UB$ was updated in this iteration}
+    \Return $UB$, optimal
+  \EndIf
+  \State grow the cost of basic slacks; purge idle columns and rows; add $C$
+\EndFor
+\Return $UB$ if finite, else $LB$, not certified
+\end{algorithmic}
+\end{algorithm}
 ```
+
+A capacity row joins when the flow exceeds $u_a$ by more than $10^{-4}$.
 
 ## Restricted master
 
@@ -98,16 +115,33 @@ return UB if finite, else LB                 (not certified)
   integers; sources in parallel.
 - The true reduced cost is recomputed in floating point on each path found.
 
-```text
-price(π, μ, final):
-    for each source s, in batches, from where the last call stopped (final: from the first):
-        if not final and s is filtered out: skip s
-        search from s until every sink of K_s is settled
-        path: emit the path to t_k of every k with c̄ < τ
-        tree: emit the tree of these paths if its c̄ < τ
-        stop at the column cap
-C ← price(π, μ, false); if C = ∅: C ← price(π, μ, true)
+```{pcode}
+\begin{algorithm}
+\caption{Pricing}
+\begin{algorithmic}
+\Function{Price}{$\pi, \mu$}
+  \State $C \gets$ \Call{Sweep}{$\pi, \mu$, false}
+  \If{$C = \emptyset$}
+    \State $C \gets$ \Call{Sweep}{$\pi, \mu$, true}
+  \EndIf
+  \Return $C$
+\EndFunction
+\Function{Sweep}{$\pi, \mu, final$}
+  \For{each source $s$, in batches, from where the last sweep stopped (final: from the first)}
+    \If{not $final$ and $s$ is filtered out}
+      \State skip $s$
+    \EndIf
+    \State search from $s$ until every sink of $K_s$ is settled
+    \State path: emit the path to $t_k$ of every $k \in K_s$ with $\bar c < \tau$
+    \State tree: emit the tree of these paths if its $\bar c < \tau$
+  \EndFor
+  \Return the columns emitted
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
 ```
+
+A sweep stops at the column cap ([strategy](#strategy)).
 
 The filter is `pricer-heavy`'s: after new capacity rows, only the sources whose
 last paths cross one.

@@ -90,16 +90,9 @@ Per family, versions and reproduction: [results](docs/results.md).
 
 ## Usage
 
-Needs a C++23 compiler, CMake 3.21+, zlib and a BLAS (`zlib1g-dev
-libopenblas-dev` on Ubuntu). CMake fetches HiGHS.
-
 ```bash
-git clone https://github.com/spoorendonk/mcfcg.git
-cmake -S mcfcg -B mcfcg/build -DMCFCG_INSTALL_GIT_HOOKS=OFF
-cmake --build mcfcg/build -j
+git clone https://github.com/spoorendonk/mcfcg.git && cmake -S mcfcg -B mcfcg/build -DMCFCG_INSTALL_GIT_HOOKS=OFF && cmake --build mcfcg/build -j
 ```
-
-Solve an instance (the result row is on stdout, the log on stderr):
 
 ```console
 $ mcfcg/build/mcfcg_cli mcfcg/data/commalab/grid/grid1 --formulation tree 2>/dev/null
@@ -107,35 +100,7 @@ instance,formulation,iterations,columns,objective,lower_bound,optimal,time,time_
 mcfcg/data/commalab/grid/grid1,tree,11,61,827319.001065,827318.076627,1,0.091,0.030,0.053,0.000
 ```
 
-From C++, fetch the release and link the `mcfcg` target:
-
-```cmake
-set(CMAKE_CXX_STANDARD 23)
-include(FetchContent)
-set(MCFCG_INSTALL_GIT_HOOKS OFF)
-FetchContent_Declare(mcfcg
-    GIT_REPOSITORY https://github.com/spoorendonk/mcfcg.git
-    GIT_TAG v0.1.0)
-FetchContent_MakeAvailable(mcfcg)
-target_link_libraries(app PRIVATE mcfcg)
-```
-
-```cpp
-#include <cstdio>
-
-#include "mcfcg/cg/tree_cg.h"
-#include "mcfcg/instance.h"
-
-int main(int argc, char** argv) {
-    const mcfcg::Instance inst = mcfcg::read_commalab(argv[1]);
-    const mcfcg::CGResult r = mcfcg::solve_tree_cg(inst, {.time_limit_seconds = 60.0});
-    std::printf("%s %.6f (lower bound %.6f)\n", r.optimal ? "optimal" : "stopped",
-                r.objective, r.lower_bound);
-}
-```
-
-More: [quick reference](docs/quickref.md), [options](docs/options.md),
-[results](docs/results.md), [method](docs/method.md).
+More: [quick reference](docs/quickref.md) (requirements, every command), [options](docs/options.md), [C++ reference](docs/cpp.md), [results](docs/results.md), [method](docs/method.md).
 
 ## Citing
 

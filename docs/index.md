@@ -45,6 +45,7 @@ recovered from its arc costs, which are the arcs' squared lengths.
 
 quickref
 options
+cpp
 results
 method
 ```

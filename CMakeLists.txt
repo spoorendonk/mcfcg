@@ -275,19 +275,19 @@ target_link_libraries(mcfcg_clean PRIVATE mcfcg)
 # Tests
 enable_testing()
 
-# The README's C++ example, compiled as written: its ```cpp block is copied out
-# at configure time (README.md is a configure dependency, so an edit
-# reconfigures). CLI.EndToEnd (test/python/cli_test.py) runs it on grid1.
-file(READ ${PROJECT_SOURCE_DIR}/README.md _readme)
-string(REGEX MATCH "```cpp\n([^`]*)```" _readme_cpp "${_readme}")
+# The C++ reference page's example, compiled as written: its ```cpp block is
+# copied out at configure time (docs/cpp.md is a configure dependency, so an
+# edit reconfigures). CLI.EndToEnd (test/python/cli_test.py) runs it on grid1.
+file(READ ${PROJECT_SOURCE_DIR}/docs/cpp.md _cpp_page)
+string(REGEX MATCH "```cpp\n([^`]*)```" _cpp_example "${_cpp_page}")
 if(NOT CMAKE_MATCH_1)
-    message(FATAL_ERROR "README.md has no ```cpp block")
+    message(FATAL_ERROR "docs/cpp.md has no ```cpp block")
 endif()
-file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/readme_example.cpp
+file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/cpp_example.cpp
      CONTENT "${CMAKE_MATCH_1}" @ONLY)
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/README.md)
-add_executable(readme_example ${CMAKE_CURRENT_BINARY_DIR}/readme_example.cpp)
-target_link_libraries(readme_example PRIVATE mcfcg)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/docs/cpp.md)
+add_executable(cpp_example ${CMAKE_CURRENT_BINARY_DIR}/cpp_example.cpp)
+target_link_libraries(cpp_example PRIVATE mcfcg)
 FetchContent_Declare(
     googletest
     GIT_REPOSITORY https://github.com/google/googletest.git
@@ -370,7 +370,7 @@ if(Python3_Interpreter_FOUND)
         COMMAND ${Python3_EXECUTABLE} -m unittest discover
                 -s ${PROJECT_SOURCE_DIR}/test/python -p cli_test.py)
     set_tests_properties(CLI.EndToEnd PROPERTIES
-        ENVIRONMENT "MCFCG_CLI=$<TARGET_FILE:mcfcg_cli>;MCFCG_CLEAN=$<TARGET_FILE:mcfcg_clean>;MCFCG_README_EXAMPLE=$<TARGET_FILE:readme_example>;MCFCG_CLI_SOLVERS=${_cli_solvers}"
+        ENVIRONMENT "MCFCG_CLI=$<TARGET_FILE:mcfcg_cli>;MCFCG_CLEAN=$<TARGET_FILE:mcfcg_clean>;MCFCG_CPP_EXAMPLE=$<TARGET_FILE:cpp_example>;MCFCG_CLI_SOLVERS=${_cli_solvers}"
         TIMEOUT 300
         FAIL_REGULAR_EXPRESSION "Ran 0 tests;skipped")
     # The results tables in README.md and docs/results.md are generated from
