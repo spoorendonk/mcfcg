@@ -275,9 +275,9 @@ target_link_libraries(mcfcg_clean PRIVATE mcfcg)
 # Tests
 enable_testing()
 
-# The README's C++ example, compiled and run as written: its ```cpp block is
-# copied out at configure time (README.md is a configure dependency, so an edit
-# reconfigures) and must print an optimal grid1.
+# The README's C++ example, compiled as written: its ```cpp block is copied out
+# at configure time (README.md is a configure dependency, so an edit
+# reconfigures). CLI.EndToEnd (test/python/cli_test.py) runs it on grid1.
 file(READ ${PROJECT_SOURCE_DIR}/README.md _readme)
 string(REGEX MATCH "```cpp\n([^`]*)```" _readme_cpp "${_readme}")
 if(NOT CMAKE_MATCH_1)
@@ -288,10 +288,6 @@ file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/readme_example.cpp
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/README.md)
 add_executable(readme_example ${CMAKE_CURRENT_BINARY_DIR}/readme_example.cpp)
 target_link_libraries(readme_example PRIVATE mcfcg)
-add_test(NAME Readme.Cpp
-    COMMAND readme_example ${PROJECT_SOURCE_DIR}/data/commalab/grid/grid1)
-set_tests_properties(Readme.Cpp PROPERTIES
-    PASS_REGULAR_EXPRESSION "(^|\n)optimal 827319\\." TIMEOUT 120)
 FetchContent_Declare(
     googletest
     GIT_REPOSITORY https://github.com/google/googletest.git
@@ -374,7 +370,7 @@ if(Python3_Interpreter_FOUND)
         COMMAND ${Python3_EXECUTABLE} -m unittest discover
                 -s ${PROJECT_SOURCE_DIR}/test/python -p cli_test.py)
     set_tests_properties(CLI.EndToEnd PROPERTIES
-        ENVIRONMENT "MCFCG_CLI=$<TARGET_FILE:mcfcg_cli>;MCFCG_CLEAN=$<TARGET_FILE:mcfcg_clean>;MCFCG_CLI_SOLVERS=${_cli_solvers}"
+        ENVIRONMENT "MCFCG_CLI=$<TARGET_FILE:mcfcg_cli>;MCFCG_CLEAN=$<TARGET_FILE:mcfcg_clean>;MCFCG_README_EXAMPLE=$<TARGET_FILE:readme_example>;MCFCG_CLI_SOLVERS=${_cli_solvers}"
         TIMEOUT 300
         FAIL_REGULAR_EXPRESSION "Ran 0 tests;skipped")
     # The results tables in README.md and docs/results.md are generated from

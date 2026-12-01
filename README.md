@@ -59,7 +59,8 @@ commodity in place of a convexity row per source. All three:
    giving a tree column per source or a path column per commodity.
 4. **Bounds**: each full pricing pass gives a Lagrangian lower bound; the search
    stops at a relative gap of 1e-4, or when no column prices out.
-5. **Purging**: columns and capacity rows idle for more than five iterations leave.
+5. **Purging**: capacity rows and (except under `pricer-heavy`) columns idle
+   for more than five iterations leave.
 6. **LP backends**: HiGHS (interior point) always; cuOpt, MOSEK, COPT opt-in.
 
 The path decomposition is the classical one; the tree formulation is the
@@ -78,7 +79,7 @@ paper's. Pseudo-code and the iteration log: [method](docs/method.md).
 <!-- results-table:end -->
 
 - **Setup:** 44 instances (grid 15, planar 10, transportation 9, intermodal
-  10), 7200 s limit, AMD Ryzen 9 3950X and RTX 5070 Ti, release v0.1.0.
+  10), 7200 s limit, AMD Ryzen 9 3950X (32 threads) and RTX 5070 Ti, release v0.1.0.
 - **Metric:** shifted geometric mean in seconds (shift 10 s), unsolved at the
   limit; solved is certified optimal and matching the reference.
 - **Claim:** tree beats path on every backend, 1.4 to 1.9 times, and solves 43

@@ -344,6 +344,22 @@ class ReadmeTest(CliTestCase):
         self.assertAlmostEqual(float(got[4]) / float(want[4]), 1.0, delta=1e-6)
 
 
+    # The README's C++ example (ctest builds it as readme_example), run on the
+    # same instance: it must exit 0 and print the shown objective, to 1e-6.
+    def test_readme_cpp_example_solves_grid1(self):
+        example = os.environ.get("MCFCG_README_EXAMPLE", "")
+        if not example:
+            self.skipTest("MCFCG_README_EXAMPLE not set")
+        with open(os.path.join(REPO, "README.md")) as f:
+            shown = re.search(r"```console\n\$ .*?\n.*?\n(.*?)\n```", f.read(), re.DOTALL)
+        self.assertIsNotNone(shown)
+        proc = run(example, os.path.join(REPO, "data", "commalab", "grid", "grid1"))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        printed = re.fullmatch(r"optimal (\S+) \(lower bound \S+\)\n", proc.stdout)
+        self.assertIsNotNone(printed, proc.stdout)
+        want = float(shown[1].split(",")[4])
+        self.assertAlmostEqual(float(printed[1]) / want, 1.0, delta=1e-6)
+
 class HelpTest(CliTestCase):
     # docs/options.md is --help itself (ctest Options.Doc); the method page's
     # feature table names options too, and must name only real ones.

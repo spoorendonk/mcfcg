@@ -50,9 +50,14 @@ Time, with the solved count in parentheses.
 ## Reproduce
 
 ```bash
+# Both tables, from results/cg_benchmark.csv
 python3 scripts/results_table.py
+
+# The runs behind both tables: every backend, both formulations, then a comparison with the CSV
 python3 scripts/benchmark_solvers.py --formulations path,tree --out runs/all.csv --logdir runs/all
 python3 scripts/check_reproduction.py runs/all.csv
+
+# The grid row of "By family" on HiGHS, about 15 minutes
 python3 scripts/benchmark_solvers.py --families grid --solvers highs --formulations path,tree --out runs/grid.csv --logdir runs/grid
 python3 scripts/check_reproduction.py runs/grid.csv
 ```

@@ -493,6 +493,6 @@ Four families in `data/`: grid and planar (CommaLab), transportation (TNTP, gz),
 ## Key Design Decisions
 
 - **Integer-scaled Dijkstra costs.** Reduced costs scaled by 1e9 and clamped to non-negative int64_t; negative (attractive) arcs become 0-length. True reduced cost is recomputed in floating point after path extraction.
-- **Lazy capacity constraints.** The master starts with demand/convexity rows only; capacity rows are added when flow exceeds capacity by >1e-6, avoiding a huge initial LP.
+- **Lazy capacity constraints.** The master starts with demand/convexity rows only; capacity rows are added when flow exceeds capacity by more than `CAP_VIOL_TOL` (1e-4), avoiding a huge initial LP.
 - **No duplicate columns.** The pricer must never generate one. Duplicates indicate a bug in pricing or reduced-cost computation.
 - **Dense capacity duals `mu`.** Stored as a dense arc-indexed `static_map<uint32_t, double>` (0.0 for arcs without a capacity row), cached on `MasterBase` and reset incrementally each iteration, so `compute_rc` runs a contiguous `cost[a] - mu[a]` loop that auto-vectorizes under `-march=native`. Build with `-DMCFCG_NATIVE_ARCH=OFF` for portable binaries.

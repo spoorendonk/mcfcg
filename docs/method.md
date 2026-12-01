@@ -70,9 +70,10 @@ seed the master: one column per row, from a shortest-path sweep
 UB ← +∞, LB ← −∞
 for it = 1 .. max-iters, while the time limit is not reached:
     solve the master LP; read π, μ
-    add a capacity row for every arc whose LP flow exceeds u_a by > 1e-6
+    add a capacity row for every arc whose LP flow exceeds u_a by > 1e-4
     if no slack is basic and no row was added: UB ← min(UB, LP objective)
-    C ← price(π, μ)                         (pricer-heavy: skip if rows were added)
+    if pricer-heavy and rows were added: next iteration
+    C ← price(π, μ)
     if every source was priced: LB ← max(LB, L(μ))
     if UB − LB < 1e-4 · max(1, |UB|): return optimal UB
     if C = ∅ and UB was updated this iteration: return optimal UB
@@ -99,7 +100,7 @@ return UB if finite, else LB                 (not certified)
 
 ```text
 price(π, μ, final):
-    for each source s, in batches, from where the last call stopped:
+    for each source s, in batches, from where the last call stopped (final: from the first):
         if not final and s is filtered out: skip s
         search from s until every sink of K_s is settled
         path: emit the path to t_k of every k with c̄ < τ

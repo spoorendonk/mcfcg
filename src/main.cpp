@@ -130,7 +130,8 @@ static void print_usage(std::FILE* out) {
         "\n"
         "Exit status: 0 after a run, optimal 0 included, also when an LP fails; 1 on a\n"
         "usage error, an invalid instance (one with a commodity that has no path,\n"
-        "too) or a backend that cannot start, with no result row.\n",
+        "too), a failed --write-mps or a backend that cannot start, with no result\n"
+        "row.\n",
         out);
 }
 

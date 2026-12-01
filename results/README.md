@@ -15,4 +15,4 @@ aggregates them and gives the commands that reproduce them;
 
 The run logs are not in the repository; the consolidators re-parse logs and
 never re-solve. `ablation/README.md` and its two round READMEs are the
-measurement notes behind the bounded-pricing section of the results page.
+measurement notes behind the bounded-pricing section of the method page.

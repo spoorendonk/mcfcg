@@ -65,6 +65,7 @@ else the lower bound, else -inf. The iteration log goes to stderr.
 
 Exit status: 0 after a run, optimal 0 included, also when an LP fails; 1 on a
 usage error, an invalid instance (one with a commodity that has no path,
-too) or a backend that cannot start, with no result row.
+too), a failed --write-mps or a backend that cannot start, with no result
+row.
 ```
 <!-- mcfcg_cli --help: end -->
