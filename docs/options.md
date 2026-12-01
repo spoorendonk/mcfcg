@@ -3,8 +3,8 @@
 `mcfcg_cli` takes an instance file and `--key value` options; the block below
 is its `--help`, word for word, with every option and its default. A test fails
 when the two differ, and `python3 scripts/options_doc.py --binary build/mcfcg_cli`
-rewrites the block. The C++ entry points take the same settings as fields of
-`mcfcg::CGParams`, whose defaults are these. What the options do: [method](method.md).
+rewrites the block. What the options do, and their C++ names:
+[method](method.md).
 
 <!-- mcfcg_cli --help: begin -->
 ```text
@@ -32,10 +32,10 @@ Column generation:
                            1: serial)
   --batch-size N           Sources priced per batch (default: 0, all of them,
                            or partial pricing under pricer-heavy)
-  --col-age-limit N        Purge a column after N idle iterations (default: 5;
-                           0: never; pricer-heavy never purges)
-  --row-inactivity N       Purge a capacity row after N idle iterations
-                           (default: 5; 0: never)
+  --col-age-limit N        Purge a column after more than N idle iterations
+                           (default: 5; 0: never; pricer-heavy never purges)
+  --row-inactivity N       Purge a capacity row after more than N iterations
+                           not binding (default: 5)
   --neg-rc-tol X           Reduced cost a column needs to enter (default: -1e-3)
   --bounded-pricing        Stop each source's search once the duals prove no
                            improving column remains (default: off)
@@ -61,10 +61,10 @@ Output: a CSV header and one row on stdout, with the columns
   time, time_lp, time_pricing, time_separation (times in seconds).
 optimal is 1 when the objective is certified: a relative gap below 1e-4, or
 no column prices out. With optimal 0, objective is the best feasible value,
-or the lower bound when there is none. The iteration log goes to stderr.
+else the lower bound, else -inf. The iteration log goes to stderr.
 
-Exit status: 0 after a run, optimal 0 included; 1 on a usage error, an invalid
-instance (one with a commodity that has no path, too) or a backend error,
-with no result row.
+Exit status: 0 after a run, optimal 0 included, also when an LP fails; 1 on a
+usage error, an invalid instance (one with a commodity that has no path,
+too) or a backend that cannot start, with no result row.
 ```
 <!-- mcfcg_cli --help: end -->

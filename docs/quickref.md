@@ -18,7 +18,7 @@
 - **TNTP** (`*_net.tntp[.gz]`, trips in `*_trips.tntp[.gz]`): cost is `free_flow_time`, demands divided by the city's coefficient, built in for nine cities, else `--coef` ([TransportationNetworks](https://github.com/bstabler/TransportationNetworks)).
 - **Data.** `data/` holds the benchmark instances: grid and planar (CommaLab), transportation (TNTP), intermodal ([Lienkamp and Schiffer, 2024](https://doi.org/10.1016/j.ejor.2023.09.019)).
 - **Output.** One CSV header and one row on stdout; the log, banners and backend output on stderr.
-- **Exit status.** 0 after a run, certified or not; 1 on bad arguments, an invalid instance or a backend error, with no row.
-- **Silent: `objective` without `optimal`.** With `optimal` = 0 it may be the lower bound; equal to `lower_bound` means no solution was found.
+- **Exit status.** 0 after a run, certified or not, also when an LP fails; 1 on bad arguments, an invalid instance or a backend that cannot start, with no row.
+- **Silent: `objective` without `optimal`.** With `optimal` = 0 it is the best feasible value, else the lower bound (then equal to `lower_bound`), else `-inf`.
 - **Silent: the default formulation is `path`.** Tree is the better choice on many commodities; pass `--formulation tree`.
 - **Silent: a `.gz` input to `mcfcg_clean`** keeps its inner extension in the default output name (`x.txt_cleaned.txt`); name the output.

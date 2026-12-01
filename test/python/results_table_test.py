@@ -57,6 +57,13 @@ class MetricTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             rt.cells([row(), row()], lambda r: r["solver"])
 
+    def test_family_count_differing_from_the_header_refused(self):
+        rows = [r for r in rt.load(rt.DEFAULT_CSV)
+                if not (r["solver"] == "mosek" and r["formulation"] == "path"
+                        and r["instance"] == "grid1")]
+        with self.assertRaises(ValueError):
+            rt.family_table(rows)
+
 
 class ReplaceBlockTest(unittest.TestCase):
     def test_replaces_only_between_markers(self):

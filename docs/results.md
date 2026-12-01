@@ -1,17 +1,12 @@
 # Results
 
-Release v0.1.0, the numbers in version 3 of the paper (arXiv:2509.24656): 44
-instances (grid 15, planar 10, transportation 9, intermodal 10), tree and path,
-five LP backends: HiGHS 1.15.1 (HiPO), MOSEK 11.0.30, cuOpt 26.8.0 (delta-API
-fork), COPT 8.0.1 on CPU and on GPU. Barrier, presolve and crossover off,
-tolerance 1e-4; 7200 s per run; AMD Ryzen 9 3950X (32 threads), NVIDIA RTX
-5070 Ti; [`PROVENANCE.txt`](https://github.com/spoorendonk/mcfcg/blob/main/PROVENANCE.txt)
-pins the builds.
-
-Time is the shifted geometric mean of the wall clock in seconds, shift 10 s,
-with an unsolved run at 7200 s. A run is solved when it is certified optimal
-and matches the reference optimum to 1e-3. Path / tree is the ratio of the two
-means; above 1, tree is faster. Bold: the best value of a column.
+- **Code:** release v0.1.0, the numbers in version 3 of the paper (arXiv:2509.24656).
+- **Instances:** 44 (grid 15, planar 10, transportation 9, intermodal 10), tree and path.
+- **Backends:** HiGHS 1.15.1 (HiPO), MOSEK 11.0.30, cuOpt 26.8.0 (delta-API fork), COPT 8.0.1 on CPU and GPU; barrier, presolve and crossover off, tolerance 1e-4.
+- **Host:** AMD Ryzen 9 3950X (32 threads), NVIDIA RTX 5070 Ti; 7200 s per run; builds pinned in [`PROVENANCE.txt`](https://github.com/spoorendonk/mcfcg/blob/main/PROVENANCE.txt).
+- **Time:** shifted geometric mean of the wall clock in seconds, shift 10 s, an unsolved run at 7200 s.
+- **Solved:** certified optimal and within 1e-3 of the reference optimum.
+- **Path / tree:** the ratio of the two means; above 1, tree is faster. Bold: best in its column.
 
 ## Known issues
 
@@ -56,8 +51,8 @@ Time, with the solved count in parentheses.
 
 ```bash
 python3 scripts/results_table.py
-python3 scripts/benchmark_solvers.py --formulations path,tree --out runs/all.csv
+python3 scripts/benchmark_solvers.py --formulations path,tree --out runs/all.csv --logdir runs/all
 python3 scripts/check_reproduction.py runs/all.csv
-python3 scripts/benchmark_solvers.py --families grid --solvers highs --formulations path,tree --out runs/grid.csv
+python3 scripts/benchmark_solvers.py --families grid --solvers highs --formulations path,tree --out runs/grid.csv --logdir runs/grid
 python3 scripts/check_reproduction.py runs/grid.csv
 ```

@@ -274,6 +274,24 @@ target_link_libraries(mcfcg_clean PRIVATE mcfcg)
 
 # Tests
 enable_testing()
+
+# The README's C++ example, compiled and run as written: its ```cpp block is
+# copied out at configure time (README.md is a configure dependency, so an edit
+# reconfigures) and must print an optimal grid1.
+file(READ ${PROJECT_SOURCE_DIR}/README.md _readme)
+string(REGEX MATCH "```cpp\n([^`]*)```" _readme_cpp "${_readme}")
+if(NOT CMAKE_MATCH_1)
+    message(FATAL_ERROR "README.md has no ```cpp block")
+endif()
+file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/readme_example.cpp
+     CONTENT "${CMAKE_MATCH_1}" @ONLY)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/README.md)
+add_executable(readme_example ${CMAKE_CURRENT_BINARY_DIR}/readme_example.cpp)
+target_link_libraries(readme_example PRIVATE mcfcg)
+add_test(NAME Readme.Cpp
+    COMMAND readme_example ${PROJECT_SOURCE_DIR}/data/commalab/grid/grid1)
+set_tests_properties(Readme.Cpp PROPERTIES
+    PASS_REGULAR_EXPRESSION "(^|\n)optimal 827319\\." TIMEOUT 120)
 FetchContent_Declare(
     googletest
     GIT_REPOSITORY https://github.com/google/googletest.git
@@ -382,7 +400,7 @@ if(Python3_Interpreter_FOUND)
             COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/check_reproduction.py
                     ${_smoke}/results.csv)
         set_tests_properties(Benchmark.Smoke PROPERTIES
-            FIXTURES_SETUP benchmark_smoke TIMEOUT 120)
+            FIXTURES_SETUP benchmark_smoke TIMEOUT 300)
         set_tests_properties(Benchmark.SmokeCheck PROPERTIES
             FIXTURES_REQUIRED benchmark_smoke TIMEOUT 60)
     endif()

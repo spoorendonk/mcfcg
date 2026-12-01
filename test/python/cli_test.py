@@ -320,6 +320,30 @@ class CleanTest(CliTestCase):
             self.assertTrue(os.path.isfile(plain + "_cleaned.txt"))
 
 
+class ReadmeTest(CliTestCase):
+    # The README's command-line example, run as written from the directory the
+    # clone sits in, and its shown output: the header word for word, the row's
+    # instance, formulation and optimal flag exactly, its objective to 1e-6.
+    def test_readme_command_prints_what_the_readme_shows(self):
+        with open(os.path.join(REPO, "README.md")) as f:
+            block = re.search(r"```console\n\$ (.*?)\n(.*?)```", f.read(), re.DOTALL)
+        self.assertIsNotNone(block)
+        command, shown = block[1].split(), block[2].splitlines()
+        self.assertEqual(command[0], "mcfcg/build/mcfcg_cli")
+        self.assertEqual(command[-1], "2>/dev/null")
+        args = [a.replace("mcfcg/", REPO + "/", 1) if a.startswith("mcfcg/") else a
+                for a in command[1:-1]]
+        proc = run(CLI, *args)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        header, row = proc.stdout.splitlines()
+        self.assertEqual(header, shown[0])
+        got, want = row.split(","), shown[1].split(",")
+        got[0] = got[0].replace(REPO + "/", "mcfcg/", 1)
+        for i in (0, 1, 6):
+            self.assertEqual(got[i], want[i], header.split(",")[i])
+        self.assertAlmostEqual(float(got[4]) / float(want[4]), 1.0, delta=1e-6)
+
+
 class HelpTest(CliTestCase):
     # docs/options.md is --help itself (ctest Options.Doc); the method page's
     # feature table names options too, and must name only real ones.

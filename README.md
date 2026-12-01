@@ -55,11 +55,11 @@ commodity in place of a convexity row per source. All three:
 1. **Restricted master**: a convexity row per source (tree) or demand row per
    commodity (path), kept feasible by slack columns whose penalty grows.
 2. **Lazy capacities**: a capacity row joins only when the LP flow exceeds it.
-3. **Pricing**: one Dijkstra per source on $c_a - \mu_a$, sources in parallel,
+3. **Pricing**: one A* search per source on $c_a - \mu_a$, sources in parallel,
    giving a tree column per source or a path column per commodity.
 4. **Bounds**: each full pricing pass gives a Lagrangian lower bound; the search
    stops at a relative gap of 1e-4, or when no column prices out.
-5. **Purging**: columns and capacity rows idle for five iterations leave.
+5. **Purging**: columns and capacity rows idle for more than five iterations leave.
 6. **LP backends**: HiGHS (interior point) always; cuOpt, MOSEK, COPT opt-in.
 
 The path decomposition is the classical one; the tree formulation is the
@@ -77,13 +77,15 @@ paper's. Pseudo-code and the iteration log: [method](docs/method.md).
 | COPT (GPU) | 14.1 | **44** | **20.0** | **42** | 1.42 |
 <!-- results-table:end -->
 
-44 instances (grid 15, planar 10, transportation 9, intermodal 10), 7200 s
-limit, AMD Ryzen 9 3950X and RTX 5070 Ti, release v0.1.0. Time: shifted
-geometric mean in seconds (shift 10 s), unsolved runs at the limit; solved:
-certified optimal and matching the reference. Tree is faster than path on every
-backend, 1.4 to 1.9 times, and solves 43 or 44 instances to path's 38 to 42.
-The intermodal rows run with `--bounded-pricing`. Per family, versions and
-reproduction: [results](docs/results.md).
+- **Setup:** 44 instances (grid 15, planar 10, transportation 9, intermodal
+  10), 7200 s limit, AMD Ryzen 9 3950X and RTX 5070 Ti, release v0.1.0.
+- **Metric:** shifted geometric mean in seconds (shift 10 s), unsolved at the
+  limit; solved is certified optimal and matching the reference.
+- **Claim:** tree beats path on every backend, 1.4 to 1.9 times, and solves 43
+  or 44 instances to path's 38 to 42.
+- **Caveat:** intermodal runs with `--strategy pricer-heavy --bounded-pricing`.
+
+Per family, versions and reproduction: [results](docs/results.md).
 
 ## Usage
 

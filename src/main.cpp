@@ -97,10 +97,10 @@ static void print_usage(std::FILE* out) {
         "                           1: serial)\n"
         "  --batch-size N           Sources priced per batch (default: 0, all of them,\n"
         "                           or partial pricing under pricer-heavy)\n"
-        "  --col-age-limit N        Purge a column after N idle iterations (default: 5;\n"
-        "                           0: never; pricer-heavy never purges)\n"
-        "  --row-inactivity N       Purge a capacity row after N idle iterations\n"
-        "                           (default: 5; 0: never)\n"
+        "  --col-age-limit N        Purge a column after more than N idle iterations\n"
+        "                           (default: 5; 0: never; pricer-heavy never purges)\n"
+        "  --row-inactivity N       Purge a capacity row after more than N iterations\n"
+        "                           not binding (default: 5)\n"
         "  --neg-rc-tol X           Reduced cost a column needs to enter (default: -1e-3)\n"
         "  --bounded-pricing        Stop each source's search once the duals prove no\n"
         "                           improving column remains (default: off)\n"
@@ -126,11 +126,11 @@ static void print_usage(std::FILE* out) {
         "  time, time_lp, time_pricing, time_separation (times in seconds).\n"
         "optimal is 1 when the objective is certified: a relative gap below 1e-4, or\n"
         "no column prices out. With optimal 0, objective is the best feasible value,\n"
-        "or the lower bound when there is none. The iteration log goes to stderr.\n"
+        "else the lower bound, else -inf. The iteration log goes to stderr.\n"
         "\n"
-        "Exit status: 0 after a run, optimal 0 included; 1 on a usage error, an invalid\n"
-        "instance (one with a commodity that has no path, too) or a backend error,\n"
-        "with no result row.\n",
+        "Exit status: 0 after a run, optimal 0 included, also when an LP fails; 1 on a\n"
+        "usage error, an invalid instance (one with a commodity that has no path,\n"
+        "too) or a backend that cannot start, with no result row.\n",
         out);
 }
 

@@ -16,13 +16,14 @@ decomposition, one column per source, is
 | [Entry tolerance](#pricing) | `--neg-rc-tol` | `-1e-3` | X < 0 |
 | [Bounded pricing](#bounded-pricing) | `--bounded-pricing` | off | flag |
 | [Column purging](#purging) | `--col-age-limit` | `5` | N, `0` off |
-| [Row purging](#purging) | `--row-inactivity` | `5` | N, `0` off |
+| [Row purging](#purging) | `--row-inactivity` | `5` | N |
 | [Stopping](#bounds-and-stopping) | `--max-iters`, `--time-limit` | `10000`, `0` (none) | N, seconds |
 | [LP backend](#lp-backend) | `--solver` | `highs` | `highs`, `copt`, `cuopt`, `mosek` |
 | [COPT execution](#lp-backend) | `--copt-gpu-mode` | `2` | `0` CPU, `1`, `2` GPU |
 
-The same settings are the fields of `mcfcg::CGParams` in C++, with the same
-defaults; the formulation is the choice of `solve_path_cg` or `solve_tree_cg`.
+In C++ the CG settings are fields of `mcfcg::CGParams`, with these defaults;
+the formulation is `solve_path_cg` or `solve_tree_cg`, the backend
+`CGParams::solver_factory` (HiGHS when empty).
 
 Notation: $G=(V,A)$, arc cost $c_a$, capacity $u_a$ ($+\infty$ for an
 uncapacitated arc); commodity $k \in K$ sends $d_k$ from $o_k$ to $t_k$;
@@ -59,8 +60,8 @@ $$
 \qquad \bar c_t = \sum_a f^t_a (c_a-\mu_a) - \pi_s .
 $$
 
-Path has a row per commodity, tree a row per source: on instances with many
-commodities per source the tree master is far smaller, and the faster one.
+Path has a row per commodity, tree a row per source: with many commodities per
+source the tree master is far smaller, and faster.
 
 ## Column generation loop
 
@@ -81,35 +82,38 @@ return UB if finite, else LB                 (not certified)
 
 ## Restricted master
 
-The master starts with its demand (path) or convexity (tree) rows only.
-Slacks keep it feasible, one per structural row or one per capacity row as it
-is added, whichever side has fewer rows. A slack starts at the largest arc cost
-and its cost grows every iteration it stays basic, up to a ceiling of
-$\mathrm{clamp}(10\,\bar U,\ 10^6,\ U_{\text{backend}})$, where $\bar U$ bounds
-the cost of a real column and $U_{\text{backend}}$ is $10^7$ for HiGHS and cuOpt
-and $10^9$ for MOSEK and COPT. While a slack is basic the LP objective is a
-penalty, not an upper bound.
+- Starts with the demand (path) or convexity (tree) rows only.
+- Slacks keep it feasible: one per structural row, or one per capacity row as it
+  joins, whichever side has fewer rows.
+- A slack starts at the largest arc cost; its cost grows each iteration it stays
+  basic, up to $\mathrm{clamp}(10\,\bar U,\ 10^6,\ U_{\text{backend}})$, with
+  $\bar U$ a bound on a real column's cost and $U_{\text{backend}} = 10^7$ (HiGHS,
+  cuOpt) or $10^9$ (MOSEK, COPT).
+- While a slack is basic, the LP objective is a penalty, not an upper bound.
 
 ## Pricing
 
-One A* search per source on the reduced costs
-$w_a = \max(0,\ c_a - \mu_a)$, scaled by $10^9$ to integers, sources in
-parallel. The true reduced cost is recomputed in floating point on the path
-found.
+- One A* search per source on $w_a = \max(0,\ c_a - \mu_a)$, scaled by $10^9$ to
+  integers; sources in parallel.
+- The true reduced cost is recomputed in floating point on each path found.
 
 ```text
-price(π, μ):
+price(π, μ, final):
     for each source s, in batches, from where the last call stopped:
-        if s produced no column last time and this is not a final sweep: skip s
+        if not final and s is filtered out: skip s
         search from s until every sink of K_s is settled
         path: emit the path to t_k of every k with c̄ < τ
         tree: emit the tree of these paths if its c̄ < τ
-    if nothing was emitted: sweep again over every source
+        stop at the column cap
+C ← price(π, μ, false); if C = ∅: C ← price(π, μ, true)
 ```
 
-`--batch-size` sets the sources per batch; with `0` one batch holds them all,
-except under `pricer-heavy`, which prices max(threads, sources / 4) per batch
-and resumes from there next iteration.
+The filter is `pricer-heavy`'s: after new capacity rows, only the sources whose
+last paths cross one.
+
+`--batch-size 0` prices all sources in one batch; with more sources than
+threads, `pricer-heavy` uses max(threads, sources / 4) and resumes there next
+iteration.
 
 ## Bounded pricing
 
@@ -122,12 +126,12 @@ $$
 \text{tree: } f > \frac{\pi_s + \tau - \sum_{k\ \text{settled}} d_k\, \mathrm{dist}(t_k)}{\sum_{k\ \text{unsettled}} d_k} .
 $$
 
-The columns are the same, bit for bit; only the search is shorter. It pays where
-pricing dominates the run and the LP does not. On intermodal under COPT,
-pricing is 80–85% of the run and the bound saves 4–6% of the wall clock, under
-MOSEK 2%. On grid, planar and transportation pricing is 1–4% of the run, and on
-HiGHS the LP's share lets the changed iteration count decide the sign. It is
-off by default; the benchmark turns it on for intermodal.
+- Exact: the same columns, bit for bit; only the search is shorter.
+- Pays where pricing dominates and the LP does not: intermodal, where pricing is
+  80–85% of the run, saves 4–6% of the wall clock under COPT and 2% under MOSEK.
+- Not elsewhere: pricing is 1–4% of the run on grid, planar and transportation,
+  and on HiGHS the changed iteration count decides the sign.
+- Off by default; the benchmark turns it on for intermodal.
 
 ## Bounds and stopping
 
@@ -135,20 +139,19 @@ $$
 L(\mu) = \sum_a u_a \mu_a + \sum_k d_k\, \mathrm{sp}_k(c-\mu) - \varepsilon
 $$
 
-is the Lagrangian relaxation of the capacity rows, valid for any $\mu \le 0$:
-$\mathrm{sp}_k$ is the shortest-path cost the pricer found, and $\varepsilon$
-covers the integer rounding. It needs
-no feasible master, so it rises from the first iteration. $UB$ is the best LP
-objective with no basic slack and no new capacity row. The run is certified
-optimal when the gap closes or no column prices out; `--max-iters` and
-`--time-limit` (checked once per iteration) stop it uncertified.
+- $L(\mu)$, the Lagrangian relaxation of the capacity rows, is valid for any
+  $\mu \le 0$, so it rises from the first iteration: $\mathrm{sp}_k$ is the
+  shortest-path cost the pricer found, $\varepsilon$ covers integer rounding.
+- $UB$ is the best LP objective with no basic slack and no new capacity row.
+- Certified optimal when the gap closes or no column prices out;
+  `--max-iters` and `--time-limit` (checked once per iteration) stop uncertified.
 
 ## Purging
 
-A column out of the basis for more than `--col-age-limit` iterations (under a
-barrier: without flow and with a reduced cost above 0), and a capacity row not
-binding for more than `--row-inactivity` iterations, leave the master; a purged
-row returns when it is violated again.
+- A column leaves after more than `--col-age-limit` iterations out of the basis
+  (under a barrier: without flow and with a reduced cost above 0).
+- A capacity row leaves after more than `--row-inactivity` iterations not
+  binding, and returns when violated again.
 
 ## Strategy
 
@@ -160,24 +163,23 @@ row returns when it is violated again.
 | Sources priced after new capacity rows | all | those whose last paths cross one |
 | Batch | all sources | partial, resumed next iteration |
 
-`pricer-light` suits a cheap pricer, `pricer-heavy` an expensive one, such as
-the intermodal instances.
+`pricer-heavy` is for an expensive pricer, such as intermodal's.
 
 ## LP backend
 
-Every backend runs a barrier with presolve off, crossover off and tolerance
-$10^{-4}$, and prints its configuration on stderr:
+Every backend: barrier, presolve off, crossover off, tolerance $10^{-4}$, and
+its configuration on stderr:
 
 ```text
 [lp-config] backend=mosek version=11.0.30 method=barrier exec=CPU presolve=off crossover=off tol=0.0001 threads=auto(32)
 ```
 
-When pricing finds nothing but the master is not certified, the loop solves
-that LP once more with crossover (HiGHS, COPT, MOSEK), whose vertex duals
-price where the interior ones did not; cuOpt has no crossover. HiGHS runs HiPO;
-an LP that HiPO ends in an error is solved again with simplex and logged as
-`[lp-fallback]`. The environment variable `MCFCG_HIGHS_SOLVER`
-(`simplex`, `ipm`, `hipo`, `pdlp`) picks another HiGHS method.
+- **Certify solve.** When pricing finds nothing but the master is not
+  certified, that LP is solved once more with crossover (HiGHS, COPT, MOSEK);
+  the vertex duals price where interior ones did not. cuOpt has no crossover.
+- **HiGHS** runs HiPO; an LP it ends in an error is redone with simplex and
+  logged as `[lp-fallback]`. `MCFCG_HIGHS_SOLVER` (`simplex`, `ipm`, `hipo`,
+  `pdlp`) picks another method.
 
 ## Iteration log
 
@@ -192,5 +194,5 @@ With the CLI, one row per iteration on stderr:
 | `+col`, `-col`, `+cut`, `-cut` | columns and capacity rows added and purged |
 | `t_LP`, `t_PR`, `t_SP`, `t_Tot`, `t_acc` | seconds: LP, pricing, separation, iteration, total so far |
 
-A `CG optimal` or `CG stopped` line ends the log with the totals, and a
-`[bounded-pricing]` line counts the searches the bound cut short.
+Then a `CG optimal` or `CG stopped` line with the totals, and a
+`[bounded-pricing]` line counting the searches the bound cut short.

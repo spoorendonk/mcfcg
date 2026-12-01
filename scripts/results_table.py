@@ -143,6 +143,8 @@ def family_table(rows):
                 group = groups.get((solver, form, fam))
                 if not group:
                     raise ValueError(f"no rows for {solver}/{form}/{fam}")
+                if len(group) != len(groups[(BACKENDS[0][0], FORMULATIONS[0], fam)]):
+                    raise ValueError(f"{solver}/{form}/{fam}: another instance count than the header's")
                 t, k, _ = summary(group)
                 cols.append(f"{t:.1f} ({k})")
             lines.append("| " + " | ".join(cols) + " |")
