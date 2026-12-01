@@ -2,7 +2,7 @@
 
 Run it from the repository root (it needs nothing beyond Python):
 
-    uv run python docs/figures/make_planar.py
+    python3 docs/figures/make_planar.py
 
 It draws the CommaLab instance planar150 and an optimal flow on it, and runs
 no solver, so every run draws the same files. It reads, next to itself:
@@ -273,7 +273,6 @@ def draw_figure(inst: Instance, pal: Palette) -> str:
     return svg(FIGURE_SIZE, f"{INSTANCE} with an optimal multicommodity flow", body)
 
 
-
 def draw_logo(inst: Instance, color: str, size: float, icon: bool) -> str:
     """LOGO_NODE and its neighbours, centred, with the edges between them.
 
@@ -311,6 +310,7 @@ def main() -> None:
         f"{sum(inst.saturated(e) for e in edges)} saturated, "
         f"{sum(inst.flow(e) == 0 for e in edges)} unused"
     )
+    print("Now run docs/figures/make_card.py: the link cards are drawn from this figure.")
 
 
 if __name__ == "__main__":

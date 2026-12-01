@@ -3,7 +3,7 @@
 Run it from the repository root, after make_planar.py, whose committed
 figure it reads:
 
-    uv run python docs/figures/make_card.py
+    python3 docs/figures/make_card.py
 
 It writes, next to itself, `planar-card.png` (1200×627, LinkedIn's 1.91:1:
 conf.py's Open Graph image, for links to the docs site) and `github-card.png`
@@ -11,8 +11,9 @@ conf.py's Open Graph image, for links to the docs site) and `github-card.png`
 upload in the repository's settings). Each card is the name, a line about the
 project and the two links on a panel in the site's accent colour, beside the
 landing page's figure. The docs card lists the docs link first, the GitHub
-card the repository. The text is set in Inter, which must be installed
-(fontconfig finds it), and the PNGs come from cairosvg, which `uvx` fetches.
+card the repository. The text is set in Inter, which must be installed where fontconfig's
+`fc-match` finds it, and the PNGs come from cairosvg, which `uvx` fetches and
+which needs the cairo library (`brew install cairo` on macOS).
 The docs build uses the committed files and never runs this script.
 """
 
@@ -45,9 +46,12 @@ NAME_SIZE = 150
 BLURB_SIZE = 27
 LINK_SIZE = 28
 
-# The canvas is 1280 wide; the docs card's is as tall as 1.91:1 needs, and is
-# scaled to 1200×627 on output.
+# The canvas is 1280 wide; the docs card's is exactly as tall as 1200×627's
+# shape needs (668.8), so that scaling it to 1200×627 on output fills every
+# pixel.
 WIDTH = 1280
+DOCS_SIZE = (1200, 627)
+GITHUB_SIZE = (1280, 640)
 PANEL = 640
 PAD = 72
 
@@ -84,18 +88,30 @@ def figure_body() -> str:
     return re.sub(r"</?svg[^>]*>", "", svg)
 
 
-def card(height: int, links: list[Link]) -> str:
+def card(height: float, links: list[Link]) -> str:
     """The card as SVG on a WIDTH × height canvas, its text block centred."""
     names = NAME.split("\n")
     name_lead, blurb_lead, link_lead = NAME_SIZE * 0.98, BLURB_SIZE * 1.33, 56
-    block = len(names) * name_lead + 36 + len(BLURB) * blurb_lead + 64 + link_lead
+    # Baseline steps: name to blurb, blurb to links. The block runs from the
+    # name's cap height to the last link's baseline.
+    to_blurb, to_links = 36 + BLURB_SIZE, 76
+    block = (
+        NAME_SIZE * 0.76
+        + (len(names) - 1) * name_lead
+        + to_blurb
+        + (len(BLURB) - 1) * blurb_lead
+        + to_links
+        + (len(links) - 1) * link_lead
+    )
     y = (height - block) / 2 + NAME_SIZE * 0.76
     white = 'fill="#ffffff"'
     out = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{height}" '
-        f'viewBox="0 0 {WIDTH} {height}">',
-        f'<rect width="{WIDTH}" height="{height}" fill="#ffffff"/>',
-        f'<rect width="{PANEL}" height="{height}" fill="{ACCENT}"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{height:g}" '
+        # The canvas has the output's exact shape, so "none" stretches nothing;
+        # cairosvg carries it into nested <svg>s, so those set their own.
+        f'viewBox="0 0 {WIDTH} {height:g}" preserveAspectRatio="none">',
+        f'<rect width="{WIDTH}" height="{height:g}" fill="#ffffff"/>',
+        f'<rect width="{PANEL}" height="{height:g}" fill="{ACCENT}"/>',
     ]
     for i, line in enumerate(names):
         out.append(
@@ -103,26 +119,27 @@ def card(height: int, links: list[Link]) -> str:
             f'font-family="{FONT}" font-weight="700" font-size="{NAME_SIZE}" '
             f'letter-spacing="{-NAME_SIZE / 37.5:.2f}">{line}</text>'
         )
-    y += (len(names) - 1) * name_lead + 36 + BLURB_SIZE
+    y += (len(names) - 1) * name_lead + to_blurb
     for i, line in enumerate(BLURB):
         out.append(
             f'<text x="{PAD}" y="{y + i * blurb_lead:.1f}" {white} font-family="{FONT_MEDIUM}" '
             f'font-size="{BLURB_SIZE}">{line}</text>'
         )
-    y += (len(BLURB) - 1) * blurb_lead + 76
+    y += (len(BLURB) - 1) * blurb_lead + to_links
     for i, ((side, path), label) in enumerate(links):
         row = y + i * link_lead
         out.append(
             f'<svg x="{PAD}" y="{row - 25:.1f}" width="32" height="32" '
-            f'viewBox="0 0 {side} {side}"><path d="{path}" fill="{TINT}"/></svg>'
+            f'viewBox="0 0 {side} {side}" preserveAspectRatio="xMidYMid meet">'
+            f'<path d="{path}" fill="{TINT}"/></svg>'
         )
         out.append(
             f'<text x="{PAD + 48}" y="{row:.1f}" {white} font-family="{FONT_SEMIBOLD}" '
             f'font-size="{LINK_SIZE}">{label}</text>'
         )
     out.append(
-        f'<svg x="{PANEL + 40}" y="40" width="{WIDTH - PANEL - 80}" height="{height - 80}" '
-        f'viewBox="{FIGURE_VIEW}">{figure_body()}</svg>'
+        f'<svg x="{PANEL + 40}" y="40" width="{WIDTH - PANEL - 80}" height="{height - 80:g}" '
+        f'viewBox="{FIGURE_VIEW}" preserveAspectRatio="xMidYMid meet">{figure_body()}</svg>'
     )
     out.append("</svg>")
     return "\n".join(out)
@@ -137,17 +154,17 @@ def render(svg: str, path: Path, size: tuple[int, int]) -> None:
 def main() -> None:
     # Without Inter, fontconfig substitutes another face and the type no
     # longer fits the panel; stop rather than write that.
+    if not shutil.which("fc-match"):
+        sys.exit("make_card.py: needs fontconfig's fc-match, to check that Inter is installed.")
     for family in (FONT, FONT_MEDIUM, FONT_SEMIBOLD):
-        found = (
-            shutil.which("fc-match")
-            and subprocess.run(
-                ["fc-match", "-f", "%{family}", family], capture_output=True, text=True
-            ).stdout
-        )
-        if not found or family not in found:
+        found = subprocess.run(
+            ["fc-match", "-f", "%{family}", family], capture_output=True, text=True
+        ).stdout
+        if family not in found:
             sys.exit(f"make_card.py: the {family} font is not installed (fc-match '{family}').")
-    render(card(round(WIDTH * 627 / 1200), [DOCS, GITHUB]), HERE / "planar-card.png", (1200, 627))
-    render(card(640, [GITHUB, DOCS]), HERE / "github-card.png", (1280, 640))
+    docs_height = WIDTH * DOCS_SIZE[1] / DOCS_SIZE[0]
+    render(card(docs_height, [DOCS, GITHUB]), HERE / "planar-card.png", DOCS_SIZE)
+    render(card(GITHUB_SIZE[1], [GITHUB, DOCS]), HERE / "github-card.png", GITHUB_SIZE)
 
 
 if __name__ == "__main__":
