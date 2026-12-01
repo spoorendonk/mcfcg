@@ -1,7 +1,8 @@
 # cmake -DSOURCE_DIR=<repo> -DVERSION=<project version> -DOUT=<header> -P Version.cmake
 #
-# Writes OUT, the header mcfcg_cli's --version prints from, in the docs site's
-# label format (docs/conf.py): VERSION on the release tag v<VERSION>, otherwise
+# Writes OUT, the header mcfcg_cli's --version prints from, shaped like the docs
+# site's label (docs/conf.py) but from project(VERSION), not the last tag, and
+# with no `v`: VERSION on the release tag v<VERSION>, otherwise
 # VERSION+ (<short commit>), and VERSION alone without a git checkout of its
 # own (a tarball, or a copy inside another repository). CMakeLists.txt runs it
 # at configure time, so the clang-tidy tests find the header in a fresh build

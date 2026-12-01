@@ -27,7 +27,7 @@ saturated ones in full colour),
 `logo-light.svg` and `logo-dark.svg` (the sidebar logo: LOGO_NODE of the
 figure with its neighbours) and `favicon.svg` (the same). make_card.py then
 draws the link cards from the light figure. The docs build uses the committed
-files and never runs this script; the captions in docs/index.md describe them.
+files and never runs this script; the alt texts in docs/index.md describe them.
 """
 
 import csv

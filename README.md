@@ -99,7 +99,7 @@ instance,formulation,iterations,columns,objective,lower_bound,optimal,time,time_
 mcfcg/data/commalab/grid/grid1,tree,11,61,827319.001065,827318.076627,1,0.091,0.030,0.053,0.000
 ```
 
-More: [quick reference](docs/quickref.md) (every command), [options](docs/options.md), [C++ reference](docs/cpp.md), [results](docs/results.md), [method](docs/method.md).
+More: [quick reference](docs/quickref.md) (every command), [options](docs/options.md), [results](docs/results.md), [method](docs/method.md), [C++ reference](docs/cpp.md).
 
 ## Citing
 

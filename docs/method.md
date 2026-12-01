@@ -8,7 +8,7 @@ decomposition, one column per source, is
 [front page](index.md#problem). The algorithms show each method's core and
 leave out guards, tolerances, caps and bookkeeping, which are in the source.
 
-| Option | Default | Values |
+| Feature | Default | Values |
 |---|---|---|
 | [Formulation](#formulations) `--formulation` | `path` | `path`, `tree` |
 | [Strategy](#strategy) `--strategy` | `pricer-light` | `pricer-light`, `pricer-heavy` |

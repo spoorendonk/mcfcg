@@ -28,7 +28,7 @@ MPS exporter throws by design (see src/source/source_lp.cpp). That asymmetry is 
 result, not a gap.
 
 Solver binaries (paths overridable via env or the BINARIES table below):
-  highs     build/bin/highs   (cmake --build build --target highs-bin)
+  highs     build/bin/highs                              (built by this repo)
   mosek     $MOSEK_HOME/bin/mosek
   copt-cpu  $COPT_HOME/bin/copt_cmd  (GPUMode 0)
   copt-gpu  $COPT_HOME/bin/copt_cmd  (GPUMode 2)
@@ -100,11 +100,10 @@ def _first_existing(*paths):
     return paths[-1]  # report the preferred default even if missing (warns later)
 
 
-# HiPO-capable standalone HiGHS. `cmake --build build --target highs-bin` builds
-# one at build/bin/highs from the FetchContent'd HiGHS (same GIT_TAG and
+# HiPO-capable standalone HiGHS. `cmake --build build` produces one at
+# build/bin/highs from the FetchContent'd HiGHS (same GIT_TAG and
 # BUILD_SHARED_EXTRAS_LIB=OFF), so the default needs no install step and matches
-# the library linked into mcfcg_cli exactly. A plain `cmake --build build` leaves
-# it out: only the library is linked.
+# the library linked into mcfcg_cli exactly.
 #
 # A distro/stock `highs` at 1.15.x generally CANNOT run HiPO from the CLI — it
 # aborts with

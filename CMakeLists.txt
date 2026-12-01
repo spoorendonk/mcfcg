@@ -132,14 +132,16 @@ function(mcfcg_add_highs)
     set(BUILD_SHARED_LIBS OFF)
     set(BUILD_TESTING OFF)
     set(BUILD_EXAMPLES OFF)
+    # HiGHS' own `highs` program (build/bin/highs) is scripts/benchmark_mps.py's
+    # MPS baseline, built with the library so it matches it. A project that
+    # adds this one links only the library, and gets neither the program nor
+    # its install rule.
+    if(NOT PROJECT_IS_TOP_LEVEL)
+        set(BUILD_CXX_EXE OFF)
+    endif()
     FetchContent_MakeAvailable(highs)
 endfunction()
 mcfcg_add_highs()
-# Only the library is linked. HiGHS' own `highs` program (target highs-bin,
-# build/bin/highs) is for scripts/benchmark_mps.py, which builds it by name.
-if(TARGET highs-bin)
-    set_target_properties(highs-bin PROPERTIES EXCLUDE_FROM_ALL ON)
-endif()
 
 # mcfcg library
 # STATIC whatever BUILD_SHARED_LIBS says: it links the static HiGHS above.
@@ -159,6 +161,10 @@ target_include_directories(mcfcg PUBLIC include)
 target_compile_features(mcfcg PUBLIC cxx_std_23)
 find_package(ZLIB REQUIRED)
 target_link_libraries(mcfcg PUBLIC highs ZLIB::ZLIB)
+# A project that adds this one may link it into a shared library of its own.
+if(NOT PROJECT_IS_TOP_LEVEL)
+    set_target_properties(mcfcg PROPERTIES POSITION_INDEPENDENT_CODE ON)
+endif()
 
 # PUBLIC so the test/CLI binaries (which compile mcfcg's header-only
 # templates as part of their own TUs) also benefit from native tuning.
