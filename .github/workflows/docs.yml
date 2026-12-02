@@ -1,20 +1,32 @@
 # Builds the Sphinx site (docs/) and deploys it to GitHub Pages, served at
-# https://spoorendonk.dk/mcfcg/. It runs by hand or on a release tag. It only
-# builds and deploys the site, never runs tests, and never runs on a branch
-# push or a pull request: the local gate is the CI (shared rule 18's Pages
-# exception). A push trigger on main waits for spoorendonk/wcp#1231.
+# https://spoorendonk.dk/mcfcg/. It runs by hand, on a release tag, or on a
+# push to main that changes what the site is built from. It only builds and
+# deploys the site, never runs tests, and never runs on another branch or a
+# pull request: the local gate is the CI (shared rule 18's Pages exception).
 #
 # Pages' source must be GitHub Actions, and its `github-pages` environment
-# needs a deployment rule for `v*` tags beside main (as cptp's has): by
-# default only the default branch may deploy, so a tag's deploy job fails the
-# environment's protection rules.
+# must admit main and, for a release's deploy, `v*` tags: by default only the
+# default branch may deploy, so a tag's deploy job fails the environment's
+# protection rules without a tag rule (as cptp's has).
 name: docs
 
 on:
   workflow_dispatch:
   push:
-    # Release tags, the ones docs/conf.py names the version from.
+    branches: [main]
+    # Release tags, the ones docs/conf.py names the version from. GitHub
+    # does not apply the path filter below to tag pushes.
     tags: ["v[0-9]*"]
+    # What the site is built from: the pages, the README they include,
+    # CITATION.cff (conf.py's version without git), pyproject.toml (the docs
+    # dependency group), and this file. conf.py reads no header and there is
+    # no Python package.
+    paths:
+      - "docs/**"
+      - "README.md"
+      - "CITATION.cff"
+      - "pyproject.toml"
+      - ".github/workflows/docs.yml"
 
 permissions:
   contents: read
