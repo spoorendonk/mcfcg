@@ -145,17 +145,17 @@ using HighsOptions = std::vector<std::pair<std::string, std::string>>;
 
 // `options` are set in order after mcfcg's own settings (presolve off,
 // crossover off, the tolerances and the method), so they can override them,
-// with two exceptions: run_crossover, which solve() sets on every call, and the
-// method a HiPO error falls back to (simplex, for that one LP). A non-empty
-// `options` is echoed on an `[lp-options]` line after the `[lp-config]`
-// banner. An option HiGHS refuses throws std::invalid_argument; check one
-// first with check_highs_option.
+// except run_crossover, which solve() sets on every call and which is refused
+// here. An LP HiPO fails on is still redone with simplex. A non-empty `options`
+// is echoed on an `[lp-options]` line after the `[lp-config]` banner. An option
+// check_highs_option does not call Ok throws std::invalid_argument.
 std::unique_ptr<LPSolver> create_lp_solver(bool verbose = false, const HighsOptions& options = {});
 
-enum class HighsOptionCheck : uint8_t { Ok, UnknownName, BadValue };
+enum class HighsOptionCheck : uint8_t { Ok, UnknownName, BadValue, SetByMcfcg };
 
-// Whether HiGHS has an option `name` and accepts `value` for it, checked on a
-// scratch instance, with nothing logged.
+// Whether HiGHS has an option `name` that a caller may set and accepts `value`
+// for it, a number read whole, checked on a scratch instance, with nothing
+// logged.
 HighsOptionCheck check_highs_option(const std::string& name, const std::string& value);
 
 // The HiGHS compiled in, as "<version>-<githash>": the version field of its

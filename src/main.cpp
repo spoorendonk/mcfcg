@@ -119,8 +119,8 @@ static void print_usage(std::FILE* out) {
         "                           (--solver highs only), e.g. --presolve on or\n"
         "                           --ipm_optimality_tolerance 1e-8; one HiGHS does\n"
         "                           not know either is an error. --solver and\n"
-        "                           --threads are mcfcg's, and mcfcg sets\n"
-        "                           run_crossover on every solve. HiGHS' options:\n"
+        "                           --threads are mcfcg's, and run_crossover, which\n"
+        "                           mcfcg sets itself, is refused. HiGHS' options:\n"
         "                           https://ergo-code.github.io/HiGHS/stable/options/definitions/\n"
         "  The environment variable MCFCG_HIGHS_SOLVER (simplex, ipm, hipo or pdlp)\n"
         "  picks the HiGHS method (default: hipo).\n"
@@ -316,6 +316,10 @@ bool add_highs_option(const char* flag, const char* value, mcfcg::HighsOptions& 
             return false;
         case mcfcg::HighsOptionCheck::BadValue:
             std::fprintf(stderr, "HiGHS option '%s': '%s' is not a valid value.\n", flag, value);
+            return false;
+        case mcfcg::HighsOptionCheck::SetByMcfcg:
+            std::fprintf(stderr, "HiGHS option '%s' cannot be set: mcfcg sets it on every solve.\n",
+                         flag);
             return false;
     }
     return false;

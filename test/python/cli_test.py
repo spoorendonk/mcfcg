@@ -286,6 +286,10 @@ class ErrorTest(CliTestCase):
         self.assertEqual(proc.returncode, 1)
         self.assertEqual(proc.stdout, "")
         self.assertIn("HiGHS option '--presolve': 'maybe' is not a valid value", proc.stderr)
+        proc = run(CLI, "no-such-instance", "--run_crossover", "on")
+        self.assertEqual(proc.returncode, 1)
+        self.assertEqual(proc.stdout, "")
+        self.assertIn("HiGHS option '--run_crossover' cannot be set", proc.stderr)
 
     # Last on the line, with no value: a typo of a value-less flag is unknown,
     # an option mcfcg or HiGHS has is missing its value.

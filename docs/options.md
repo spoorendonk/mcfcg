@@ -49,8 +49,8 @@ LP backend:
                            (--solver highs only), e.g. --presolve on or
                            --ipm_optimality_tolerance 1e-8; one HiGHS does
                            not know either is an error. --solver and
-                           --threads are mcfcg's, and mcfcg sets
-                           run_crossover on every solve. HiGHS' options:
+                           --threads are mcfcg's, and run_crossover, which
+                           mcfcg sets itself, is refused. HiGHS' options:
                            https://ergo-code.github.io/HiGHS/stable/options/definitions/
   The environment variable MCFCG_HIGHS_SOLVER (simplex, ipm, hipo or pdlp)
   picks the HiGHS method (default: hipo).

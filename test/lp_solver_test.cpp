@@ -60,12 +60,36 @@ TEST(LPSolver, CheckHighsOptionTellsUnknownNameFromBadValue) {
     EXPECT_EQ(mcfcg::check_highs_option("presolve", "maybe"), HighsOptionCheck::BadValue);
     EXPECT_EQ(mcfcg::check_highs_option("ipm_optimality_tolerance", "tight"),
               HighsOptionCheck::BadValue);
+    EXPECT_EQ(mcfcg::check_highs_option("run_crossover", "on"), HighsOptionCheck::SetByMcfcg);
     EXPECT_EQ(testing::internal::GetCapturedStdout(), "");
 }
 
+// Numbers are read whole. HiGHS itself wraps an integer overflow and compares
+// unset variables on an integer without digits.
+TEST(LPSolver, CheckHighsOptionReadsIntegersWhole) {
+    using mcfcg::HighsOptionCheck;
+    EXPECT_EQ(mcfcg::check_highs_option("random_seed", "5"), HighsOptionCheck::Ok);
+    EXPECT_EQ(mcfcg::check_highs_option("random_seed", ""), HighsOptionCheck::BadValue);
+    EXPECT_EQ(mcfcg::check_highs_option("random_seed", "-"), HighsOptionCheck::BadValue);
+    EXPECT_EQ(mcfcg::check_highs_option("random_seed", "e"), HighsOptionCheck::BadValue);
+    EXPECT_EQ(mcfcg::check_highs_option("random_seed", "5x"), HighsOptionCheck::BadValue);
+    EXPECT_EQ(mcfcg::check_highs_option("random_seed", "99999999999"), HighsOptionCheck::BadValue);
+}
+
+// HiGHS itself takes "" as 0 and drops a junk suffix.
+TEST(LPSolver, CheckHighsOptionReadsDoublesWhole) {
+    using mcfcg::HighsOptionCheck;
+    EXPECT_EQ(mcfcg::check_highs_option("time_limit", "1e3"), HighsOptionCheck::Ok);
+    EXPECT_EQ(mcfcg::check_highs_option("time_limit", "inf"), HighsOptionCheck::Ok);
+    EXPECT_EQ(mcfcg::check_highs_option("time_limit", ""), HighsOptionCheck::BadValue);
+    EXPECT_EQ(mcfcg::check_highs_option("time_limit", "-"), HighsOptionCheck::BadValue);
+    EXPECT_EQ(mcfcg::check_highs_option("time_limit", "1e-8-3"), HighsOptionCheck::BadValue);
+    EXPECT_EQ(mcfcg::check_highs_option("time_limit", "1e999"), HighsOptionCheck::BadValue);
+}
+
 // Options are set after mcfcg's own, so one can override them (here the
-// method), the banner names the method HiGHS will run, and an [lp-options]
-// line echoes what was passed.
+// method), the banner names the method asked for, and an [lp-options] line
+// echoes what was passed.
 TEST(LPSolver, HighsOptionsOverrideTheDefaultsAndAreEchoed) {
     const ScopedEnv env("MCFCG_HIGHS_SOLVER", "hipo");
     testing::internal::CaptureStderr();

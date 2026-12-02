@@ -1,9 +1,12 @@
 #include <Highs.h>
 
 #include <cassert>
+#include <cerrno>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -32,6 +35,45 @@ void log_solver_config(const char* backend, const char* version, const char* met
                  "tol=%g threads=%s\n",
                  backend, version, method, gpu ? "GPU" : "CPU", BARRIER_TOL, threads_buf);
 }
+
+namespace {
+
+// Whether `value` is one whole number of the option's type. HiGHS' own parser
+// is not enough: it compares variables sscanf never set when an integer has no
+// digits ("-", ""), so it may accept it, and reads a double by atof, which
+// takes "" as 0 and drops a junk suffix.
+bool is_whole_number(HighsOptionType type, const std::string& value) {
+    const char* text = value.c_str();
+    char* end = nullptr;
+    errno = 0;
+    if (type == HighsOptionType::kInt) {
+        const long long number = std::strtoll(text, &end, 10);
+        return end != text && *end == '\0' && errno == 0 &&
+               number >= std::numeric_limits<HighsInt>::min() &&
+               number <= std::numeric_limits<HighsInt>::max();
+    }
+    const double number = std::strtod(text, &end);
+    return end != text && *end == '\0' && (errno != ERANGE || !std::isinf(number));
+}
+
+HighsOptionCheck set_highs_option(Highs& highs, const std::string& name, const std::string& value) {
+    HighsOptionType type{};
+    if (highs.getOptionType(name, type) != HighsStatus::kOk) {
+        return HighsOptionCheck::UnknownName;
+    }
+    // solve() sets it on every call, so a value given here would never run.
+    if (name == "run_crossover") {
+        return HighsOptionCheck::SetByMcfcg;
+    }
+    const bool numeric = type == HighsOptionType::kInt || type == HighsOptionType::kDouble;
+    if ((numeric && !is_whole_number(type, value)) ||
+        highs.setOptionValue(name, value) != HighsStatus::kOk) {
+        return HighsOptionCheck::BadValue;
+    }
+    return HighsOptionCheck::Ok;
+}
+
+}  // namespace
 
 class HiGHSSolver : public LPSolver {
 private:
@@ -81,13 +123,14 @@ public:
         std::string echoed;
         for (const auto& [name, value] : options) {
             const std::string setting = std::string(name).append("=").append(value);
-            if (_highs.setOptionValue(name, value) != HighsStatus::kOk) {
-                throw std::invalid_argument("HiGHS rejected option " + setting);
+            if (set_highs_option(_highs, name, value) != HighsOptionCheck::Ok) {
+                throw std::invalid_argument("HiGHS option refused: " + setting);
             }
             echoed.append(" ").append(setting);
         }
-        // An option can change the method; the banner and the HiPO fallback
-        // below must name the one HiGHS will run.
+        // A caller's solver=... replaces the method the banner and the HiPO
+        // fallback go by. It is the method asked for: HiGHS may still run
+        // another, e.g. IPX for hipo under run_centring.
         _highs.getOptionValue("solver", _method);
         HighsModel model;
         model.lp_.sense_ = ObjSense::kMinimize;
@@ -301,14 +344,7 @@ HighsOptionCheck check_highs_option(const std::string& name, const std::string& 
     // Before any query: an unknown name or a bad value is otherwise logged on
     // stdout, which carries the CLI's result row.
     scratch.setOptionValue("output_flag", false);
-    HighsOptionType type{};
-    if (scratch.getOptionType(name, type) != HighsStatus::kOk) {
-        return HighsOptionCheck::UnknownName;
-    }
-    if (scratch.setOptionValue(name, value) != HighsStatus::kOk) {
-        return HighsOptionCheck::BadValue;
-    }
-    return HighsOptionCheck::Ok;
+    return set_highs_option(scratch, name, value);
 }
 
 }  // namespace mcfcg
