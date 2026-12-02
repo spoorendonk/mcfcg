@@ -541,8 +541,9 @@ def count_lp_fallbacks(stderr):
 def flag_lp_fallbacks(detail, count):
     """Append the fallback flag to a row's `detail`; unchanged when count is 0.
 
-    The `config` column reads method=hipo either way (it is what the backend was
-    asked for), so without this a timing row would mix two solvers silently.
+    The `config` column reads method=hipo either way (the banner is printed
+    before the first solve), so without this a timing row would mix two solvers
+    silently.
     """
     if not count:
         return detail

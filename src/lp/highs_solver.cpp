@@ -129,13 +129,17 @@ public:
             echoed.append(" ").append(setting);
         }
         // A caller's solver=... replaces the method the banner and the HiPO
-        // fallback go by. It is the method asked for: HiGHS may still run
-        // another, e.g. IPX for hipo under run_centring.
+        // fallback go by.
         _highs.getOptionValue("solver", _method);
-        // Since v1.16 solver=ipm runs HiPO, or IPX when HiPO's extras are not
-        // linked (then solver=hipo is rejected). Name the one that runs, so the
-        // banner is right and the redo in solve() covers it (#73).
-        if (_method == "ipm") {
+        // Two values run another method than they name (#73). Since v1.16
+        // solver=ipm runs HiPO, or IPX when HiPO's extras are not linked (then
+        // solver=hipo is rejected; our CMake always links them). Under
+        // run_centring every solver runs IPX, and a redo with simplex would too.
+        bool run_centring = false;
+        _highs.getOptionValue("run_centring", run_centring);
+        if (run_centring) {
+            _method = "ipx";
+        } else if (_method == "ipm") {
             _method = _highs.setOptionValue("solver", "hipo") == HighsStatus::kOk ? "hipo" : "ipx";
         }
         HighsModel model;

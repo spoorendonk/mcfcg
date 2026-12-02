@@ -88,7 +88,7 @@ TEST(LPSolver, CheckHighsOptionReadsDoublesWhole) {
 }
 
 // Options are set after mcfcg's own, so one can override them (here the
-// method), the banner names the method asked for, and an [lp-options] line
+// method), the banner names the method that runs, and an [lp-options] line
 // echoes what was passed.
 TEST(LPSolver, HighsOptionsOverrideTheDefaultsAndAreEchoed) {
     const ScopedEnv env("MCFCG_HIGHS_SOLVER", "hipo");
@@ -104,6 +104,21 @@ TEST(LPSolver, HighsOptionsOverrideTheDefaultsAndAreEchoed) {
     EXPECT_NE(log.find("[lp-options] backend=highs solver=simplex presolve=on\n"),
               std::string::npos)
         << log;
+}
+
+// #73: a caller's solver=ipm runs HiPO, and run_centring runs IPX whatever the
+// solver.
+TEST(LPSolver, HighsBannerNamesTheMethodACallersOptionRuns) {
+    const ScopedEnv env("MCFCG_HIGHS_SOLVER", "simplex");
+    testing::internal::CaptureStderr();
+    mcfcg::create_lp_solver(false, {{"solver", "ipm"}});
+    const std::string ipm = testing::internal::GetCapturedStderr();
+    testing::internal::CaptureStderr();
+    mcfcg::create_lp_solver(false, {{"solver", "ipm"}, {"run_centring", "true"}});
+    const std::string centring = testing::internal::GetCapturedStderr();
+
+    EXPECT_NE(ipm.find(" method=hipo "), std::string::npos) << ipm;
+    EXPECT_NE(centring.find(" method=ipx "), std::string::npos) << centring;
 }
 
 TEST(LPSolver, HighsOptionHighsRefusesThrows) {

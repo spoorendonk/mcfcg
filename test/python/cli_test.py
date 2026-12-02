@@ -156,8 +156,8 @@ class SolveTest(CliTestCase):
         self.assertIn("[lp-options] backend=highs output_flag=true", stderr)
         self.assertIn("Running HiPO", stderr)
 
-    # #73: the banner names the method HiGHS' own log says it ran, for every
-    # value --help lists and for ipm, which runs HiPO since HiGHS 1.16.
+    # #73: the banner names the method HiGHS' own log says it ran, for the
+    # documented values and for ipm, which runs HiPO since HiGHS 1.16.
     def test_highs_banner_names_the_method_that_runs(self):
         expected = reference(os.path.join("commalab", "grid"), "grid1")
         marks = {"hipo": "Running HiPO", "ipx": "IPX model has",
