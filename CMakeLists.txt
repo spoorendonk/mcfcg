@@ -142,13 +142,26 @@ function(mcfcg_add_highs)
     FetchContent_MakeAvailable(highs)
 endfunction()
 # HiGHS writes CMAKE_BUILD_TYPE=Release into the cache when it is empty (gh #72).
-# Here that is how a plain `cmake -B build` builds Release; a project that adds
-# this one keeps its own value. A normal variable gives mcfcg and HiGHS, and
-# nothing above them, the same Release, so HiGHS has no empty value to force.
-if(NOT PROJECT_IS_TOP_LEVEL AND NOT CMAKE_BUILD_TYPE)
-    set(CMAKE_BUILD_TYPE Release)
+# At the top level that is how a plain `cmake -B build` builds Release. In a
+# project that adds this one the cache value is put back, and mcfcg and HiGHS
+# take Release's flags as plain flags of this directory. Not a Release normal
+# variable: the consumer links by its own (empty) configuration, so a library
+# built as another one would be looked for at the wrong path whenever a
+# per-configuration output variable (CMAKE_RELEASE_POSTFIX, ...) is set, and
+# HiGHS' install rules would pick the wrong file.
+get_property(_multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+set(_keep_build_type OFF)
+if(NOT PROJECT_IS_TOP_LEVEL AND NOT _multi_config AND NOT CMAKE_BUILD_TYPE)
+    set(_keep_build_type ON)
+    set(_build_type "$CACHE{CMAKE_BUILD_TYPE}")
+    get_property(_build_type_help CACHE CMAKE_BUILD_TYPE PROPERTY HELPSTRING)
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${CMAKE_C_FLAGS_RELEASE}")
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_RELEASE}")
 endif()
 mcfcg_add_highs()
+if(_keep_build_type)
+    set(CMAKE_BUILD_TYPE "${_build_type}" CACHE STRING "${_build_type_help}" FORCE)
+endif()
 
 # mcfcg library
 # STATIC whatever BUILD_SHARED_LIBS says: it links the static HiGHS above.
@@ -387,10 +400,20 @@ set_tests_properties(CLI.TrailingJunk PROPERTIES
     PASS_REGULAR_EXPRESSION "is not a finite number")
 
 # A project that adds mcfcg keeps its own CMAKE_BUILD_TYPE (test/consumer).
-# Single-config generators only: the others have no CMAKE_BUILD_TYPE.
-get_property(_multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+# Single-config generators only: the others have no CMAKE_BUILD_TYPE. The build
+# directory goes first, so a changed generator cannot fail the next run, and the
+# hints that found this build's BLAS and zlib are passed on.
 if(NOT _multi_config)
     FetchContent_GetProperties(highs SOURCE_DIR _highs_source)
+    set(_consumer_hints)
+    foreach(_hint CMAKE_PREFIX_PATH CMAKE_TOOLCHAIN_FILE CMAKE_OSX_SYSROOT BLA_VENDOR ZLIB_ROOT)
+        if(${_hint})
+            string(REPLACE ";" "\\;" _value "${${_hint}}")
+            list(APPEND _consumer_hints "-D${_hint}=${_value}")
+        endif()
+    endforeach()
+    add_test(NAME Consumer.Clean
+        COMMAND ${CMAKE_COMMAND} -E rm -rf ${CMAKE_CURRENT_BINARY_DIR}/consumer)
     add_test(NAME Consumer.Cache
         COMMAND ${CMAKE_COMMAND} -S ${PROJECT_SOURCE_DIR}/test/consumer
                 -B ${CMAKE_CURRENT_BINARY_DIR}/consumer -G ${CMAKE_GENERATOR}
@@ -398,8 +421,11 @@ if(NOT _multi_config)
                 -DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}
                 -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
                 -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
-                -DFETCHCONTENT_SOURCE_DIR_HIGHS=${_highs_source})
-    set_tests_properties(Consumer.Cache PROPERTIES TIMEOUT 300)
+                -DFETCHCONTENT_SOURCE_DIR_HIGHS=${_highs_source}
+                ${_consumer_hints})
+    set_tests_properties(Consumer.Clean PROPERTIES FIXTURES_SETUP consumer)
+    set_tests_properties(Consumer.Cache PROPERTIES
+        FIXTURES_REQUIRED consumer TIMEOUT 300)
 endif()
 
 # Python harness tests (stdlib unittest, no new dependency). scripts/ carries the
