@@ -105,7 +105,7 @@ public:
         // column-generation masters HiPO is ~2x faster than HiGHS' simplex
         // default (grid15 tree: HiPO 70s vs simplex 148s) and matches the
         // MOSEK/COPT barrier objectives. Override via
-        // MCFCG_HIGHS_SOLVER = simplex | ipm | hipo | pdlp.
+        // MCFCG_HIGHS_SOLVER = simplex | ipx | hipo | pdlp.
         const char* highs_method = std::getenv("MCFCG_HIGHS_SOLVER");
         const char* method = highs_method != nullptr ? highs_method : "hipo";
         // Since v1.16 HiGHS rejects solver=hipo when HiPO's extras are not
@@ -132,6 +132,12 @@ public:
         // fallback go by. It is the method asked for: HiGHS may still run
         // another, e.g. IPX for hipo under run_centring.
         _highs.getOptionValue("solver", _method);
+        // Since v1.16 solver=ipm runs HiPO, or IPX when HiPO's extras are not
+        // linked (then solver=hipo is rejected). Name the one that runs, so the
+        // banner is right and the redo in solve() covers it (#73).
+        if (_method == "ipm") {
+            _method = _highs.setOptionValue("solver", "hipo") == HighsStatus::kOk ? "hipo" : "ipx";
+        }
         HighsModel model;
         model.lp_.sense_ = ObjSense::kMinimize;
         model.lp_.offset_ = 0.0;

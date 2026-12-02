@@ -122,13 +122,16 @@ TEST(LPSolver, NoHighsOptionsNoEchoLine) {
 // #63: HiPO ends some LPs in an error. This one, min -x s.t. x - y <= 1, is
 // unbounded and HiPO says "infeasible or unbounded", which is an error status
 // with crossover off; the solve must be redone with simplex, which settles it,
-// and say so (benchmark_solvers.py counts the line).
-TEST(LPSolver, HipoErrorIsRedoneWithSimplex) {
+// and say so (benchmark_solvers.py counts the line). ipm runs HiPO too, and the
+// banner says so (#73).
+class HipoRedo : public testing::TestWithParam<const char*> {};
+
+TEST_P(HipoRedo, HipoErrorIsRedoneWithSimplex) {
 #ifndef NDEBUG
     // HiGHS asserts on this verdict in a Debug build.
     GTEST_SKIP();
 #else
-    const ScopedEnv env("MCFCG_HIGHS_SOLVER", "hipo");
+    const ScopedEnv env("MCFCG_HIGHS_SOLVER", GetParam());
     testing::internal::CaptureStderr();
     auto lp = mcfcg::create_lp_solver();
     lp->add_cols({-1.0, 0.0}, {0.0, 0.0}, {1e30, 1e30});
@@ -142,12 +145,15 @@ TEST(LPSolver, HipoErrorIsRedoneWithSimplex) {
 
     EXPECT_EQ(status, mcfcg::LPStatus::Unbounded);
     EXPECT_EQ(next, mcfcg::LPStatus::Unbounded);
+    EXPECT_NE(log.find(" method=hipo "), std::string::npos) << log;
     EXPECT_NE(log.find("[lp-fallback] backend=highs solve=1: hipo failed"), std::string::npos)
         << log;
     EXPECT_NE(log.find("[lp-fallback] backend=highs total=2 of 2 solves"), std::string::npos)
         << log;
 #endif
 }
+
+INSTANTIATE_TEST_SUITE_P(LPSolver, HipoRedo, testing::Values("hipo", "ipm"));
 
 // Solve: min x + 2y  s.t. x + y >= 3, x >= 0, y >= 0
 TEST(LPSolver, SimpleLP) {

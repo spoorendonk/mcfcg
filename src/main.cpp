@@ -122,7 +122,7 @@ static void print_usage(std::FILE* out) {
         "                           --threads are mcfcg's, and run_crossover, which\n"
         "                           mcfcg sets itself, is refused. HiGHS' options:\n"
         "                           https://ergo-code.github.io/HiGHS/stable/options/definitions/\n"
-        "  The environment variable MCFCG_HIGHS_SOLVER (simplex, ipm, hipo or pdlp)\n"
+        "  The environment variable MCFCG_HIGHS_SOLVER (simplex, ipx, hipo or pdlp)\n"
         "  picks the HiGHS method (default: hipo).\n"
         "\n"
         "Other modes:\n"

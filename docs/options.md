@@ -52,7 +52,7 @@ LP backend:
                            --threads are mcfcg's, and run_crossover, which
                            mcfcg sets itself, is refused. HiGHS' options:
                            https://ergo-code.github.io/HiGHS/stable/options/definitions/
-  The environment variable MCFCG_HIGHS_SOLVER (simplex, ipm, hipo or pdlp)
+  The environment variable MCFCG_HIGHS_SOLVER (simplex, ipx, hipo or pdlp)
   picks the HiGHS method (default: hipo).
 
 Other modes:

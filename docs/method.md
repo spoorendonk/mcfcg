@@ -215,7 +215,7 @@ its configuration on stderr:
   certified, that LP is solved once more with crossover (HiGHS, COPT, MOSEK);
   the vertex duals price where interior ones did not. cuOpt has no crossover.
 - **HiGHS** runs HiPO; an LP it ends in an error is redone with simplex and
-  logged as `[lp-fallback]`. `MCFCG_HIGHS_SOLVER` (`simplex`, `ipm`, `hipo`,
+  logged as `[lp-fallback]`. `MCFCG_HIGHS_SOLVER` (`simplex`, `ipx`, `hipo`,
   `pdlp`) picks another method.
 
 ## Iteration log

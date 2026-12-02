@@ -27,6 +27,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(REPO, "scripts"))
@@ -154,6 +155,25 @@ class SolveTest(CliTestCase):
         self.assert_optimal(row, expected)
         self.assertIn("[lp-options] backend=highs output_flag=true", stderr)
         self.assertIn("Running HiPO", stderr)
+
+    # #73: the banner names the method HiGHS' own log says it ran, for every
+    # value --help lists and for ipm, which runs HiPO since HiGHS 1.16.
+    def test_highs_banner_names_the_method_that_runs(self):
+        expected = reference(os.path.join("commalab", "grid"), "grid1")
+        marks = {"hipo": "Running HiPO", "ipx": "IPX model has",
+                 "simplex": "Using dual simplex solver", "pdlp": "Solving with cuPDLP-C"}
+        for value, method in [*((m, m) for m in marks), ("ipm", "hipo")]:
+            with self.subTest(value=value), \
+                    unittest.mock.patch.dict(os.environ, MCFCG_HIGHS_SOLVER=value):
+                row, stderr = self.solve(GRID1, "--formulation", "tree", "--verbose-solver")
+                self.assertEqual(row["optimal"], "1")
+                self.assertIn(f" method={method} ", stderr)
+                self.assertIn(marks[method], stderr)
+                if method != "hipo":
+                    self.assertNotIn("Running HiPO", stderr)
+                # Not assert_optimal: simplex stops 5.5e-5 above the optimum,
+                # inside the gap that certifies it.
+                self.assertLess(abs(float(row["objective"]) - expected) / expected, GAP_TOL)
 
     def test_iteration_cap_stops_uncertified(self):
         row, _ = self.solve(GRID1, "--max-iters", "1")
