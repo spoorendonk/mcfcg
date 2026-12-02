@@ -49,6 +49,7 @@ TIME_LIMIT = 7200.0
 RESAMPLES = 10_000
 SEED = 2509_24656  # the paper's arXiv number
 TIE = 1.05  # shifted times within 5% of each other are a tie
+ELSEWHERE_SMALL = 10.0  # % of run time; the method page calls pricing small below it
 
 # Display order and names, as in the paper.
 BACKENDS = [
@@ -256,7 +257,11 @@ def claim(rows):
     if not clear:
         raise ValueError("no interval is above 1 any more: rewrite the claim")
     ratios = [round(r, 1) for r, _, _ in stats.values()]
+    if min(ratios) <= 1.0:
+        raise ValueError("a ratio rounds to 1.0, which 'lower' cannot carry: rewrite the claim")
     solved = {f: [agg[(s, f)][1] for s, _ in BACKENDS] for f in FORMULATIONS}
+    if any(t < p for t, p in zip(solved["tree"], solved["path"])):
+        raise ValueError("path solves more than tree on a backend: rewrite the claim")
     where = "every backend" if len(clear) == len(BACKENDS) else series(clear)
     return (f"tree's mean is lower on every backend, {span(min(ratios), max(ratios), 'to')} "
             f"times, with the interval above 1 on {where}, and tree solves "
@@ -284,23 +289,31 @@ def uncertified(rows):
 
     The CSV records how a run ended, not why: a run that stopped before the
     limit with exit status ok is counted as stopping early, and the page says
-    why in its own words."""
+    why in its own words, so there must be such a run."""
     bad = not_certified(rows)
     killed = [r for r in bad if r["exit_status"].startswith("killed")]
-    failed = [r for r in bad if r["exit_status"] != "ok" and r not in killed]
+    failed = [r for r in bad if r["exit_status"].startswith("error")]
+    unknown = [r for r in bad if r["exit_status"] == ""]
     ok = [r for r in bad if r["exit_status"] == "ok"]
+    other = [r for r in bad if r not in killed + failed + unknown + ok]
+    if other:
+        raise ValueError(f"{run_names(other)}: an exit status this script does not know")
     at_limit = [r for r in ok if float(r["time"]) >= TIME_LIMIT]
     early = [r for r in ok if float(r["time"]) < TIME_LIMIT]
+    if not early:
+        # The page's next sentence gives the cause of the early stops.
+        raise ValueError("no run stopped early: rewrite Known issues")
     parts = []
     if at_limit:
         parts.append(f"{len(at_limit)} at the time limit")
-    if early:
-        parts.append(f"{len(early)} earlier")
+    parts.append(f"{len(early)} earlier")
     if failed:
         parts.append(f"{len(failed)} in an error ({run_names(failed)})")
+    if unknown:
+        parts.append(f"{len(unknown)} with no exit status ({run_names(unknown)})")
     if killed:
         parts.append(f"{len(killed)} killed ({run_names(killed)})")
-    return f"{len(bad)} of the {len(rows)} runs: {', '.join(parts)}"
+    return f"{len(bad)} of the {len(rows)} runs are not certified: {', '.join(parts)}"
 
 
 def uncertified_bounds(rows):
@@ -374,19 +387,30 @@ def bounded_pricing(rows, ablation):
     if not elsewhere:
         raise ValueError("no pricing times outside intermodal")
 
+    def half_up(v):
+        return math.floor(v + 0.5)
+
     def pct_span(values, positive=False):
         if not values:
             raise ValueError("no ablation cells for a bounded-pricing number")
-        if positive and min(values) <= 0:
+        lo, hi = half_up(min(values)), half_up(max(values))
+        if positive and lo <= 0:
             raise ValueError("the bound no longer saves wall clock: rewrite the method page")
-        return span(round(min(values)), round(max(values)), "–")
+        return span(lo, hi, "–")
 
     copt, mosek = ("copt-cpu", "copt-gpu"), ("mosek",)
+    dominant = [v for (_, s, _), v in share.items() if s in copt + mosek]
+    small = max(100 * pr / tot for pr, tot in elsewhere.values())
+    # The page's words: pricing "dominates" on intermodal, and "not elsewhere".
+    if dominant and min(dominant) <= 50:
+        raise ValueError("pricing no longer dominates intermodal: rewrite the method page")
+    if small >= ELSEWHERE_SMALL:
+        raise ValueError("pricing is no longer small outside intermodal: rewrite the method page")
     return {
-        "bp-share": pct_span([v for (_, s, _), v in share.items() if s in copt + mosek]),
+        "bp-share": pct_span(dominant),
         "bp-saving-copt": pct_span([v for (_, s), v in saving.items() if s in copt], True),
         "bp-saving-mosek": pct_span([v for (_, s), v in saving.items() if s in mosek], True),
-        "bp-share-elsewhere": f"{max(100 * pr / tot for pr, tot in elsewhere.values()):.1f}",
+        "bp-share-elsewhere": f"{small:.1f}",
     }
 
 

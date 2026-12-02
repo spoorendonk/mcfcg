@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests of scripts/results_table.py, which writes the README's results table.
+"""Tests of scripts/results_table.py, which writes every results number on the pages.
 
 The table is the README's one claim about performance, so two things are
 pinned: the committed CSV still aggregates to the paper's main table
@@ -13,6 +13,7 @@ import os
 import re
 import sys
 import unittest
+from unittest import mock
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(REPO, "scripts"))
@@ -110,6 +111,19 @@ class MetricTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             rt.claim(rows)
 
+    def test_claim_refused_where_its_words_stop_holding(self):
+        rows = rt.load(rt.DEFAULT_CSV)
+        for stats, why in (((1.5, 0.9, 2.0), "no interval"),
+                           ((1.04, 1.01, 1.1), "rounds to 1.0")):
+            with self.subTest(why=why), mock.patch.object(rt, "ratio_ci", return_value=stats):
+                with self.assertRaisesRegex(ValueError, why):
+                    rt.claim(rows)
+        agg = rt.aggregate(rows)
+        agg[("highs", "path")] = (agg[("highs", "path")][0], 44, 44)
+        with mock.patch.object(rt, "aggregate", return_value=agg):
+            with self.assertRaisesRegex(ValueError, "path solves more"):
+                rt.claim(rows)
+
     def test_span(self):
         self.assertEqual(rt.span(44, 44, "to"), "44")
         self.assertEqual(rt.span(43, 44, "to"), "43 or 44")
@@ -137,8 +151,20 @@ class UncertifiedTest(unittest.TestCase):
 
     def test_counts_by_how_the_run_ended(self):
         self.assertEqual(rt.uncertified(self.runs()),
-                         "4 of the 5 runs: 1 at the time limit, 1 earlier, "
+                         "4 of the 5 runs are not certified: 1 at the time limit, 1 earlier, "
                          "1 in an error (cuOpt path, `g4`), 1 killed (MOSEK path, `Sydney`)")
+
+    def test_an_unrecorded_exit_status_is_not_called_an_error(self):
+        runs = self.runs() + [row(instance="g5", time="", optimal="", ok="")
+                              | {"exit_status": ""}]
+        self.assertIn("1 with no exit status (HiGHS tree, `g5`)", rt.uncertified(runs))
+        with self.assertRaisesRegex(ValueError, "does not know"):
+            rt.uncertified(self.runs() + [row(optimal="0") | {"exit_status": "odd"}])
+
+    def test_no_early_stop_is_refused_since_the_page_explains_them(self):
+        runs = [r for r in self.runs() if r["instance"] != "g3"]
+        with self.assertRaisesRegex(ValueError, "no run stopped early"):
+            rt.uncertified(runs)
 
     def test_every_run_certified_is_refused_by_name(self):
         for fn in (rt.uncertified, rt.uncertified_bounds):
@@ -190,7 +216,22 @@ class BoundedPricingTest(unittest.TestCase):
         ablation = {"families": [self.cell("intermodal", "copt-cpu", "tree", 8, 10, 11)],
                     "backends": [self.cell("intermodal", "mosek", "tree", 8, 10, 9)]}
         with self.assertRaisesRegex(ValueError, "no longer saves"):
-            rt.bounded_pricing([self.bench("grid", "highs", "tree", 1, 10)], ablation)
+            rt.bounded_pricing([self.bench("grid", "highs", "tree", 1, 100)], ablation)
+        # 0.3% would print as "saves 0%".
+        ablation["families"] = [self.cell("intermodal", "copt-cpu", "tree", 800, 1000, 997)]
+        with self.assertRaisesRegex(ValueError, "no longer saves"):
+            rt.bounded_pricing([self.bench("grid", "highs", "tree", 1, 100)], ablation)
+
+    def test_the_page_s_words_are_guarded(self):
+        bench = [self.bench("grid", "highs", "tree", 1, 10)]
+        weak = {"families": [self.cell("intermodal", "copt-cpu", "tree", 4, 10, 9)],
+                "backends": []}
+        with self.assertRaisesRegex(ValueError, "no longer dominates"):
+            rt.bounded_pricing(bench, weak)
+        strong = {"families": [self.cell("intermodal", "copt-cpu", "tree", 8, 10, 9)],
+                  "backends": []}
+        with self.assertRaisesRegex(ValueError, "no longer small"):
+            rt.bounded_pricing([self.bench("grid", "highs", "tree", 2, 10)], strong)
 
 
 class ReplaceBlockTest(unittest.TestCase):
@@ -217,8 +258,10 @@ class ReplaceBlockTest(unittest.TestCase):
             for name in set(names) - rt.TABLES:
                 for line in lines:
                     if f"<!-- {name}:start -->" in line:
+                        # Strip list items, ordered ones and block quotes too.
+                        rest = re.sub(r"^\s*(?:(?:[-*+>]|\d+[.)])\s*)*", "", line)
                         with self.subTest(page=page, name=name):
-                            self.assertFalse(line.lstrip(" -*").startswith("<!--"), line)
+                            self.assertFalse(rest.startswith("<!--"), line)
 
     def test_every_page_carries_its_markers_once(self):
         for page, names in rt.PAGES.items():

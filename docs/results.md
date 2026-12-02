@@ -11,7 +11,7 @@
 ## Known issues
 
 - Intermodal runs with `--strategy pricer-heavy --bounded-pricing`, the other families with the defaults.
-- Not certified: <!-- uncertified:start -->20 of the 440 runs: 14 at the time limit, 5 earlier, 1 killed (MOSEK path, `Sydney`)<!-- uncertified:end -->. The runs that stopped before the limit did so after an LP the backend could not solve.
+- In all, <!-- uncertified:start -->20 of the 440 runs are not certified: 14 at the time limit, 5 earlier, 1 killed (MOSEK path, `Sydney`)<!-- uncertified:end -->. The ones that stopped earlier did so after an LP the backend could not solve.
 - An uncertified run reports <!-- uncertified-bounds:start -->its Lagrangian lower bound (17 of 19), an upper bound (MOSEK path, `Philadelphia`) or `-inf` (cuOpt path, `Sydney`)<!-- uncertified-bounds:end -->.
 - The cuOpt path master runs out of GPU memory on the high-commodity instances.
 - Times belong to this host; objectives of certified runs reproduce elsewhere.
@@ -50,7 +50,7 @@ Time, with the solved count in parentheses.
 ## Reproduce
 
 ```bash
-# Both tables, from results/cg_benchmark.csv
+# Every results number on the README and the docs pages, from the CSVs under results/
 python3 scripts/results_table.py
 
 # The runs behind both tables: every backend, both formulations, then a comparison with the CSV
