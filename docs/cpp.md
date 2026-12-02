@@ -32,6 +32,7 @@ target_link_libraries(app PRIVATE mcfcg)
 - **Clone or submodule** in your source tree: `add_subdirectory(mcfcg)` replaces the `FetchContent` lines.
 - **First configure** fetches HiGHS (and, at v0.1.0, GoogleTest): it needs network access, zlib and a BLAS.
 - **Only the library** is built: the tools `mcfcg_cli` and `mcfcg_clean` are targets outside `all`, built by name, and the tests are not configured. v0.1.0 still fetches GoogleTest and builds its tests and tools.
+- **Release**: with no `CMAKE_BUILD_TYPE`, the library and HiGHS build as Release and your own targets keep the empty type (v0.1.0 makes the whole project Release); `-DCMAKE_BUILD_TYPE=Release` optimizes everything.
 - **`-march=native`** by default, tied to this CPU; `-DMCFCG_NATIVE_ARCH=OFF` builds portable code.
 - **Other LP backends**: `-DMCFCG_USE_COPT=ON`, `-DMCFCG_USE_MOSEK=ON` or `-DMCFCG_USE_CUOPT=ON`, each needing its SDK.
 

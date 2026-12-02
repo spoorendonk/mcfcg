@@ -141,6 +141,13 @@ function(mcfcg_add_highs)
     endif()
     FetchContent_MakeAvailable(highs)
 endfunction()
+# HiGHS writes CMAKE_BUILD_TYPE=Release into the cache when it is empty (gh #72).
+# Here that is how a plain `cmake -B build` builds Release; a project that adds
+# this one keeps its own value. A normal variable gives mcfcg and HiGHS, and
+# nothing above them, the same Release, so HiGHS has no empty value to force.
+if(NOT PROJECT_IS_TOP_LEVEL AND NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Release)
+endif()
 mcfcg_add_highs()
 
 # mcfcg library
@@ -378,6 +385,22 @@ set_tests_properties(CLI.GpuModeOutOfRange PROPERTIES
 add_test(NAME CLI.TrailingJunk COMMAND mcfcg_cli dummy.txt --time-limit 5s)
 set_tests_properties(CLI.TrailingJunk PROPERTIES
     PASS_REGULAR_EXPRESSION "is not a finite number")
+
+# A project that adds mcfcg keeps its own CMAKE_BUILD_TYPE (test/consumer).
+# Single-config generators only: the others have no CMAKE_BUILD_TYPE.
+get_property(_multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+if(NOT _multi_config)
+    FetchContent_GetProperties(highs SOURCE_DIR _highs_source)
+    add_test(NAME Consumer.Cache
+        COMMAND ${CMAKE_COMMAND} -S ${PROJECT_SOURCE_DIR}/test/consumer
+                -B ${CMAKE_CURRENT_BINARY_DIR}/consumer -G ${CMAKE_GENERATOR}
+                -DCMAKE_BUILD_TYPE:STRING=
+                -DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}
+                -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
+                -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
+                -DFETCHCONTENT_SOURCE_DIR_HIGHS=${_highs_source})
+    set_tests_properties(Consumer.Cache PROPERTIES TIMEOUT 300)
+endif()
 
 # Python harness tests (stdlib unittest, no new dependency). scripts/ carries the
 # provenance of every committed result, and the teardown path these cover already
