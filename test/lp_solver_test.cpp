@@ -114,7 +114,7 @@ TEST(LPSolver, HighsBannerNamesTheMethodACallersOptionRuns) {
     mcfcg::create_lp_solver(false, {{"solver", "ipm"}});
     const std::string ipm = testing::internal::GetCapturedStderr();
     testing::internal::CaptureStderr();
-    mcfcg::create_lp_solver(false, {{"solver", "ipm"}, {"run_centring", "true"}});
+    mcfcg::create_lp_solver(false, {{"solver", "hipo"}, {"run_centring", "true"}});
     const std::string centring = testing::internal::GetCapturedStderr();
 
     EXPECT_NE(ipm.find(" method=hipo "), std::string::npos) << ipm;
