@@ -342,7 +342,6 @@ add_executable(mcfcg_tests
     test/connectivity_test.cpp
     test/static_map_test.cpp
     test/static_digraph_test.cpp
-    test/d_ary_heap_test.cpp
     test/dijkstra_test.cpp
     test/instance_test.cpp
     test/lp_solver_test.cpp

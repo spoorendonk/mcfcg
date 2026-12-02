@@ -22,9 +22,9 @@ namespace mcfcg {
 // Largest usable scaled distance, and the single source of truth for the
 // coupling between two roles that must stay equal: it is what
 // compute_lower_bounds_to_targets stores for a vertex that reaches no sink,
-// and what PricerBase::scale_dual saturates a +inf dual to.  Halving INFTY
+// and what PricerBase::scale_dual saturates a +inf dual to.  Halving DIST_MAX
 // keeps `g + h` addable without overflow.
-inline constexpr int64_t UNREACHED_BOUND = shortest_path_semiring<int64_t>::INFTY / 2;
+inline constexpr int64_t UNREACHED_BOUND = DIST_MAX / 2;
 
 // Convert an already-scaled non-negative cost to integer distance units,
 // saturating at UNREACHED_BOUND instead of overflowing.
@@ -57,15 +57,9 @@ inline int64_t scale_cost_saturating(double scaled) noexcept {
 // minimization), so reduced costs c_e - mu_e >= c_e.  The heuristic using
 // original costs c_e underestimates the shortest path under reduced costs,
 // guaranteeing A* optimality.
-//
-// The relaxation loop below is an inlined copy of the dijkstra class's, which
-// is derived from melon's algorithm/dijkstra.hpp
-// (https://github.com/fhamonic/melon, Copyright François Hamonic). This loop is
-// under BSL-1.0, see LICENSES/BSL-1.0.txt and THIRD_PARTY_NOTICES.md.
 inline static_map<uint32_t, int64_t> compute_lower_bounds_to_targets(const Instance& inst,
                                                                      double scale) {
     const auto& g = inst.graph;
-    using semiring_t = shortest_path_semiring<int64_t>;
 
     // Scale original costs to int64_t (same scale as pricing arc costs).
     auto orig_cost_scaled = g.create_arc_map<int64_t>();
@@ -73,57 +67,22 @@ inline static_map<uint32_t, int64_t> compute_lower_bounds_to_targets(const Insta
         orig_cost_scaled[a] = scale_cost_saturating(inst.cost[a] * scale);
     }
 
-    // Collect all unique sink vertices.
-    auto status = g.create_vertex_map<char>(0);  // 0=pre, 1=in, 2=post
-    d_ary_heap<4, int64_t> heap(g.num_vertices());
-    auto dist = g.create_vertex_map<int64_t>();
-
+    // One backward search from every distinct sink at distance 0.
+    dijkstra_workspace ws(g.num_vertices());
+    reverse_dijkstra search(g, orig_cost_scaled, ws);
     for (const auto& comm : inst.commodities) {
-        uint32_t sink = comm.sink;
-        if (status[sink] == 0) {
-            heap.push(sink, int64_t{0});
-            status[sink] = 1;
-            dist[sink] = int64_t{0};
+        if (!search.reached(comm.sink)) {
+            search.add_source(comm.sink);
         }
     }
+    search.run();
 
-    // Multi-source reverse Dijkstra using in_arcs (reverse direction).
-    while (!heap.empty()) {
-        auto top = heap.top();
-        uint32_t u = top.v;
-        int64_t u_dist = top.p;
-        dist[u] = u_dist;
-        status[u] = 2;
-        heap.pop();
-
-        for (uint32_t a : g.in_arcs(u)) {
-            uint32_t w = g.arc_source(a);
-            if (status[w] == 2) {
-                continue;
-            }
-
-            int64_t new_dist = semiring_t::plus(u_dist, orig_cost_scaled[a]);
-
-            if (status[w] == 1) {
-                if (semiring_t::less(new_dist, heap.priority(w))) {
-                    heap.promote(w, new_dist);
-                }
-            } else {
-                heap.push(w, new_dist);
-                status[w] = 1;
-                dist[w] = new_dist;
-            }
-        }
+    // Vertices that reach no sink get a large but overflow-safe bound.
+    auto bound = g.create_vertex_map<int64_t>(UNREACHED_BOUND);
+    for (uint32_t v : ws.touched()) {
+        bound[v] = search.dist(v);
     }
-
-    // Unreached vertices get a large but overflow-safe bound.
-    for (uint32_t v : g.vertices()) {
-        if (status[v] != 2) {
-            dist[v] = UNREACHED_BOUND;
-        }
-    }
-
-    return dist;
+    return bound;
 }
 
 // One target sink of the source being priced, as seen by bounded pricing.
@@ -161,7 +120,7 @@ public:
     // compute_lower_bounds_to_targets uses the same value as its UNREACHED
     // heuristic, so a frontier at or above it means every frontier vertex is a
     // dead end and the search is effectively exhausted.  A* keys therefore CAN
-    // exceed it (f = g + h saturates only at semiring::INFTY) — which is why
+    // exceed it (f = g + h saturates only at DIST_MAX) — which is why
     // price_source_astar refuses to stop there.
     static constexpr int64_t MAX_BOUND = UNREACHED_BOUND;
 
@@ -552,7 +511,7 @@ protected:
         uint32_t num_targets = 0;
         for (uint32_t k : src.commodity_indices) {
             vertex_t sink = _inst->commodities[k].sink;
-            // Bound soundness: min_f() bounds the final g of an unsettled
+            // Bound soundness: min_key() bounds the final g of an unsettled
             // vertex only where h vanishes.  compute_lower_bounds_to_targets
             // seeds every sink at 0, so this holds for sinks — and would break
             // if the heuristic ever became per-source or non-sink-seeded.
@@ -566,8 +525,7 @@ protected:
             }
         }
 
-        ws.reset();
-        astar_dijkstra<dijkstra_store_paths> dijk(_inst->graph, _rc, _lower_bounds, ws);
+        astar dijk(_inst->graph, _rc, ws, map_potential{&_lower_bounds});
         dijk.add_source(source_v);
 
         // Frontier f at which the pricing bound stopped the search, empty when
@@ -582,7 +540,7 @@ protected:
             auto& scratch = _bound_scratch[thread_id];
             auto tracker = self().make_bound(s_idx, src, duals, scratch);
             while (!dijk.finished() && num_targets > 0) {
-                int64_t frontier = dijk.min_f();
+                int64_t frontier = dijk.min_key();
                 // Every frontier vertex now carries the UNREACHED heuristic
                 // (compute_lower_bounds_to_targets seeds dead ends at
                 // MAX_BOUND), so no unsettled sink is reachable any more.  Stop

@@ -97,7 +97,7 @@ Setup: install `clangd-lsp@claude-plugins-official` plus `clangd` (`apt install 
 
   Protected members are deliberately **unconstrained**: gtest fixtures use bare `protected:` members, so the `_` prefix is a library-code convention `.clang-tidy` does not enforce.
 
-  Type names are deliberately two-tier and **not** enforced: `CamelCase` for the domain layer (`MasterBase`, `LPSolver`, `TreePricer`), `snake_case` for STL-like containers and graph algorithms (`static_map`, `d_ary_heap`, `thread_pool`, `dijkstra`). clang-tidy cannot express "either", so `ClassCase` is intentionally absent from the config — match the layer you are in.
+  Type names are deliberately two-tier and **not** enforced: `CamelCase` for the domain layer (`MasterBase`, `LPSolver`, `TreePricer`), `snake_case` for STL-like containers and graph algorithms (`static_map`, `shortest_path_search`, `thread_pool`, `dijkstra`). clang-tidy cannot express "either", so `ClassCase` is intentionally absent from the config — match the layer you are in.
 
 ## clang-tidy
 
@@ -467,7 +467,7 @@ When adding a tunable, decide whether it belongs as a raw CGParams field, in an 
 
 ### Graph layer
 
-`include/mcfcg/graph/` — CSR static digraph with typed arc/vertex maps (`static_map`), d-ary min-heap, Dijkstra/A* borrowing a `dijkstra_workspace` for reusable memory. Compile-time traits control which workspace fields are written (`if constexpr`).
+`include/mcfcg/graph/` — static digraph in forward- and reverse-star form with typed arc/vertex maps (`static_map`), and one label-setting search, `shortest_path_search` (`dijkstra.h`): forward or backward, plain or A* through a vertex potential, over an indexed 4-ary heap held in a per-thread `dijkstra_workspace` that a search resets only over the vertices the last one reached. It is written from the literature (Johnson 1975, Ahuja–Magnanti–Orlin 1993, Tarjan 1983); the BSL-1.0 code it replaced is gone (#52), so the whole tree is MIT. **Keep the heap's tie-breaking** (strict `<`, first least child, last item to the root on a pop): the pricers' columns follow the settle order, and `DijkstraTies.SettleOrderGolden` pins it.
 
 ### I/O
 

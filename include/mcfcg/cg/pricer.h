@@ -38,7 +38,7 @@ class PathPricer : public PricerBase<PathPricer, Column> {
 
         void on_settle(const auto& dijk, uint32_t /*sink*/, int64_t /*g_dist*/) noexcept {
             auto& entries = *_entries;
-            while (_head < entries.size() && dijk.visited(entries[_head].sink)) {
+            while (_head < entries.size() && dijk.settled(entries[_head].sink)) {
                 ++_head;
             }
             // Only reachable once every target is settled, when the driver
@@ -101,7 +101,7 @@ class PathPricer : public PricerBase<PathPricer, Column> {
             // non-negative.  Salvage the Lagrangian term the truncated search
             // never computed from the frontier value it stopped at, so an
             // aggressive bound does not hollow out the lower bound.
-            if (!dijk.visited(sink)) {
+            if (!dijk.settled(sink)) {
                 source_lagr_sum += salvage_lagr_term(bound_f, _inst->commodities[k].demand);
                 continue;
             }

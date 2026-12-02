@@ -132,5 +132,3 @@ Cite the paper and the release. GitHub's *Cite this repository* reads
 ## License
 
 MIT. See [LICENSE](https://github.com/spoorendonk/mcfcg/blob/main/LICENSE).
-`include/mcfcg/graph/` and one loop in `include/mcfcg/cg/pricer_base.h` are
-BSL-1.0; see [THIRD_PARTY_NOTICES.md](https://github.com/spoorendonk/mcfcg/blob/main/THIRD_PARTY_NOTICES.md).

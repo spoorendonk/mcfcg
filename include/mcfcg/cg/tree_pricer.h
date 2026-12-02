@@ -169,7 +169,7 @@ class TreePricer : public PricerBase<TreePricer, TreeColumn> {
             // only feeds the lower bound: a bounded source emits no column at all
             // (see below), precisely so the bound never manufactures a partial
             // tree.
-            if (!dijk.visited(sink)) {
+            if (!dijk.settled(sink)) {
                 source_lagr_sum += salvage_lagr_term(bound_f, _inst->commodities[k].demand);
                 continue;
             }
