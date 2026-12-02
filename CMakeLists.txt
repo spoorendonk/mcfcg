@@ -402,11 +402,12 @@ set_tests_properties(CLI.TrailingJunk PROPERTIES
 # A project that adds mcfcg keeps its own CMAKE_BUILD_TYPE (test/consumer).
 # Single-config generators only: the others have no CMAKE_BUILD_TYPE. The build
 # directory goes first, so a changed generator cannot fail the next run, and the
-# hints that found this build's BLAS and zlib are passed on.
+# usual hints for finding BLAS and zlib are passed on.
 if(NOT _multi_config)
     FetchContent_GetProperties(highs SOURCE_DIR _highs_source)
     set(_consumer_hints)
-    foreach(_hint CMAKE_PREFIX_PATH CMAKE_TOOLCHAIN_FILE CMAKE_OSX_SYSROOT BLA_VENDOR ZLIB_ROOT)
+    foreach(_hint CMAKE_PREFIX_PATH CMAKE_LIBRARY_PATH CMAKE_TOOLCHAIN_FILE
+                  CMAKE_OSX_SYSROOT BLA_VENDOR BLAS_ROOT ZLIB_ROOT)
         if(${_hint})
             string(REPLACE ";" "\\;" _value "${${_hint}}")
             list(APPEND _consumer_hints "-D${_hint}=${_value}")
