@@ -287,13 +287,33 @@ class ErrorTest(CliTestCase):
         self.assertEqual(proc.stdout, "")
         self.assertIn("HiGHS option '--presolve': 'maybe' is not a valid value", proc.stderr)
 
-    def test_highs_option_under_another_backend_is_an_error(self):
-        for solver in sorted(set(SOLVERS) - {"highs"}):
-            with self.subTest(solver=solver):
-                proc = run(CLI, GRID1, "--solver", solver, "--presolve", "on")
+    # Last on the line, with no value: a typo of a value-less flag is unknown,
+    # an option mcfcg or HiGHS has is missing its value.
+    def test_trailing_option_without_a_value_says_which_it_is(self):
+        for flag, said in (("--bounded_pricing", "Unknown option '--bounded_pricing'"),
+                           ("--max-iters", "Option '--max-iters' requires a value"),
+                           ("--presolve", "Option '--presolve' requires a value")):
+            with self.subTest(flag=flag):
+                proc = run(CLI, GRID1, flag)
                 self.assertEqual(proc.returncode, 1)
                 self.assertEqual(proc.stdout, "")
-                self.assertIn("is a HiGHS option, and the solver is " + solver, proc.stderr)
+                self.assertIn(said, proc.stderr)
+
+    # Refused before anything else runs, built in or not, --write-mps included,
+    # which configures no solver.
+    def test_highs_option_under_another_backend_is_an_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mps = os.path.join(tmp, "out.mps")
+            for solver in ("copt", "cuopt", "mosek"):
+                for extra in ([], ["--write-mps", mps]):
+                    with self.subTest(solver=solver, extra=extra):
+                        proc = run(CLI, GRID1, "--solver", solver, "--presolve", "on", *extra)
+                        self.assertEqual(proc.returncode, 1)
+                        self.assertEqual(proc.stdout, "")
+                        self.assertIn("is a HiGHS option, and the solver is " + solver,
+                                      proc.stderr)
+                        self.assertNotIn("Instance:", proc.stderr)
+                        self.assertFalse(os.path.exists(mps))
 
     def test_backend_not_compiled_in_is_an_error(self):
         for solver in sorted({"copt", "cuopt", "mosek"} - set(SOLVERS)):

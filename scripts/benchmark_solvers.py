@@ -509,12 +509,22 @@ def summarize_iterations(rows, slack_mode=(None, 0)):
 
 
 def parse_lp_config(stderr):
-    """Return the backend's [lp-config] provenance line (sans prefix), or ''."""
+    """Return the backend's [lp-config] provenance line (sans prefix), or ''.
+
+    HiGHS options passed through the CLI (#71) are set after the pinned
+    settings the banner names, so they can override them (presolve=on under a
+    banner reading presolve=off); the [lp-options] line that follows carries
+    them, appended here as "; options k=v ...", so the column says what ran.
+    """
+    config, options = "", ""
     for line in stderr.splitlines():
         line = line.strip()
-        if line.startswith("[lp-config]"):
-            return line[len("[lp-config]"):].strip()
-    return ""
+        if line.startswith("[lp-config]") and not config:
+            config = line[len("[lp-config]"):].strip()
+        elif line.startswith("[lp-options]") and not options:
+            options = " ".join(w for w in line[len("[lp-options]"):].split()
+                               if not w.startswith("backend="))
+    return f"{config}; options {options}" if config and options else config
 
 
 def count_lp_fallbacks(stderr):

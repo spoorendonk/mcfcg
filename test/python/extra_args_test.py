@@ -116,5 +116,22 @@ class ExtraArgsRecordedInCsvTest(unittest.TestCase):
                       "extra_args dropped from benchmark_solvers.py")
 
 
+# #71: a HiGHS option passed through --extra-args can override what the
+# [lp-config] banner names, so the config column carries [lp-options] too.
+class LpOptionsInConfigTest(unittest.TestCase):
+    BANNER = ("[lp-config] backend=highs version=1.16.0-f3f113d230 method=hipo exec=CPU "
+              "presolve=off crossover=off tol=0.0001 threads=auto(8)")
+
+    def test_options_line_is_appended_to_the_config(self):
+        stderr = f"Solver: highs\n{self.BANNER}\n[lp-options] backend=highs presolve=on\n"
+        self.assertEqual(bs.parse_lp_config(stderr),
+                         self.BANNER[len("[lp-config] "):] + "; options presolve=on")
+
+    def test_config_without_options_is_the_banner_alone(self):
+        self.assertEqual(bs.parse_lp_config(self.BANNER + "\n"),
+                         self.BANNER[len("[lp-config] "):])
+        self.assertEqual(bs.parse_lp_config("no banner\n"), "")
+
+
 if __name__ == "__main__":
     unittest.main()

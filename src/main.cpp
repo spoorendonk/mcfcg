@@ -201,11 +201,6 @@ static bool configure_solver(const std::string& solver, bool verbose_solver, int
                      solver.c_str());
         return false;
     }
-    if (!highs_options.empty() && solver != "highs") {
-        std::fprintf(stderr, "Option '--%s' is a HiGHS option, and the solver is %s.\n",
-                     highs_options.front().first.c_str(), solver.c_str());
-        return false;
-    }
     return true;
 }
 
@@ -277,6 +272,31 @@ long long parse_integer(const char* flag, const char* text, long long lo, long l
 uint32_t parse_u32(const char* flag, const char* text) {
     return static_cast<uint32_t>(
         parse_integer(flag, text, 0, std::numeric_limits<uint32_t>::max()));
+}
+
+// mcfcg's options that take a value: the dispatch in run_cli, kept here only so
+// that one in last position, missing its value, is told apart from a typo there.
+constexpr std::array<std::string_view, 14> MCFCG_VALUE_OPTIONS = {
+    "--formulation",    "--max-iters",  "--trips",      "--write-mps",     "--coef",
+    "--threads",        "--batch-size", "--solver",     "--copt-gpu-mode", "--col-age-limit",
+    "--row-inactivity", "--neg-rc-tol", "--time-limit", "--strategy"};
+
+// An option in last position, with no value after it: one neither mcfcg nor
+// HiGHS knows is reported as unknown (a typo of a value-less flag, as
+// --bounded_pricing, lands here), any other as missing its value.
+void report_missing_value(const char* flag) {
+    const std::string_view text(flag);
+    if (text.starts_with("--") && text.size() > 2 &&
+        std::ranges::find(MCFCG_VALUE_OPTIONS, text) == MCFCG_VALUE_OPTIONS.end() &&
+        mcfcg::check_highs_option(std::string(text.substr(2)), "") ==
+            mcfcg::HighsOptionCheck::UnknownName) {
+        std::fprintf(stderr,
+                     "Unknown option '%s': neither mcfcg nor HiGHS has it (--help lists "
+                     "mcfcg's).\n",
+                     flag);
+        return;
+    }
+    std::fprintf(stderr, "Option '%s' requires a value.\n", flag);
 }
 
 // An option mcfcg does not own, `--NAME VALUE`, is HiGHS' option NAME. It is
@@ -355,7 +375,7 @@ int run_cli(int argc, char* argv[]) {
             continue;
         }
         if (i + 1 >= argc) {
-            std::fprintf(stderr, "Option '%s' requires a value.\n", argv[i]);
+            report_missing_value(argv[i]);
             return EXIT_FAILURE;
         }
         if (std::strcmp(argv[i], "--formulation") == 0) {
@@ -420,6 +440,15 @@ int run_cli(int argc, char* argv[]) {
             print_usage(stderr);
             return EXIT_FAILURE;
         }
+    }
+
+    // Before the instance is read, and before --write-mps exits, which never
+    // configures a solver: a HiGHS option under another backend would else be
+    // dropped without a word.
+    if (!highs_options.empty() && solver != "highs") {
+        std::fprintf(stderr, "Option '--%s' is a HiGHS option, and the solver is %s.\n",
+                     highs_options.front().first.c_str(), solver.c_str());
+        return EXIT_FAILURE;
     }
 
     mcfcg::Instance inst;
