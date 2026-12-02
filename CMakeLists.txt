@@ -466,8 +466,9 @@ if(Python3_Interpreter_FOUND)
         ENVIRONMENT "MCFCG_CLI=$<TARGET_FILE:mcfcg_cli>;MCFCG_CLEAN=$<TARGET_FILE:mcfcg_clean>;MCFCG_CPP_EXAMPLE=$<TARGET_FILE:cpp_example>;MCFCG_CLI_SOLVERS=${_cli_solvers}"
         TIMEOUT 300
         FAIL_REGULAR_EXPRESSION "Ran 0 tests;skipped")
-    # The results tables in README.md and docs/results.md are generated from
-    # results/cg_benchmark.csv; fail when a page and the CSV disagree.
+    # Every number from runs on README.md and the docs pages (tables and
+    # phrases) is generated from the committed CSVs under results/; fail when a
+    # page and its CSV disagree.
     add_test(NAME Results.Table
         COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/results_table.py --check)
     # docs/options.md is mcfcg_cli --help word for word; scripts/options_doc.py

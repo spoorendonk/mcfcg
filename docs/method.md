@@ -163,9 +163,13 @@ $$
 
 - Exact: the same columns, bit for bit; only the search is shorter.
 - Pays where pricing dominates and the LP does not: intermodal, where pricing is
-  80–85% of the run, saves 4–6% of the wall clock under COPT and 2% under MOSEK.
-- Not elsewhere: pricing is 1–4% of the run on grid, planar and transportation,
-  and on HiGHS the changed iteration count decides the sign.
+  <!-- bp-share:start -->78–85<!-- bp-share:end -->% of the run under COPT and MOSEK,
+  saves <!-- bp-saving-copt:start -->4–6<!-- bp-saving-copt:end -->% of the wall
+  clock under COPT and <!-- bp-saving-mosek:start -->2<!-- bp-saving-mosek:end -->%
+  under MOSEK.
+- Not elsewhere: pricing is <!-- bp-share-elsewhere:start -->1–3<!-- bp-share-elsewhere:end -->%
+  of the run on grid and planar, and on HiGHS the changed iteration count decides
+  the sign.
 - Off by default; the benchmark turns it on for intermodal.
 
 ## Bounds and stopping

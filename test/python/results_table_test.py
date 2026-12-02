@@ -90,18 +90,78 @@ class MetricTest(unittest.TestCase):
             rt.paired([row(form="path", time="3", optimal="0"), row(time="2")], "highs"),
             [(rt.TIME_LIMIT, 2.0, False, True)])
 
-    def test_readme_claim_matches_the_table(self):
-        # The Claim line sits outside the generated table; hold its numbers to it.
+    def test_claim_names_the_backends_whose_interval_clears_1(self):
         rows = rt.load(rt.DEFAULT_CSV)
         stats = {name: rt.ratio_ci(rt.paired(rows, s)) for s, name in rt.BACKENDS}
-        with open(os.path.join(REPO, "README.md")) as f:
-            claim = " ".join(next(p for p in f.read().split("\n- ")
-                                  if p.startswith("**Claim:**")).split())
+        text = rt.claim(rows)
+        named = re.search(r"interval above 1 on (.+?), and tree", text)[1]
+        self.assertEqual(sorted(re.split(r", | and ", named)),
+                         sorted(n for n, (_, lo, _) in stats.items() if lo > 1))
         ratios = sorted(round(r, 1) for r, _, _ in stats.values())
-        self.assertIn(f"{ratios[0]} to {ratios[-1]} times", claim)
-        named = re.search(r"interval above 1 on (.+?), and tree", claim)[1]
-        names = re.split(r", | and ", named)
-        self.assertEqual(sorted(names), sorted(n for n, (_, lo, _) in stats.items() if lo > 1))
+        self.assertIn(f"{ratios[0]} to {ratios[-1]} times", text)
+
+    def test_claim_refused_once_tree_is_not_lower_everywhere(self):
+        rows = [dict(r) for r in rt.load(rt.DEFAULT_CSV)]
+        for r in rows:  # path as fast as tree on HiGHS: the ratio drops to 1
+            if r["solver"] == "highs" and r["formulation"] == "path":
+                twin = next(t for t in rows if t["solver"] == "highs"
+                            and t["formulation"] == "tree" and t["instance"] == r["instance"])
+                r.update(time=twin["time"], optimal=twin["optimal"], **{"pass": twin["pass"]})
+        with self.assertRaises(ValueError):
+            rt.claim(rows)
+
+    def test_span(self):
+        self.assertEqual(rt.span(44, 44, "to"), "44")
+        self.assertEqual(rt.span(43, 44, "to"), "43 or 44")
+        self.assertEqual(rt.span(38, 42, "to"), "38 to 42")
+        self.assertEqual(rt.span(1, 3, "–"), "1–3")
+        self.assertEqual(rt.span(2, 2, "–"), "2")
+
+
+class UncertifiedTest(unittest.TestCase):
+    def runs(self):
+        return [row(), row(instance="g2", time="7300", optimal="0", ok="False"),
+                row(instance="g3", time="20", optimal="0", ok="False"),
+                row(solver="mosek", form="path", instance="Sydney", optimal="", ok="")
+                | {"exit_status": "killed SIGKILL"}]
+
+    def test_counts_by_how_the_run_ended(self):
+        runs = [r | {"exit_status": r.get("exit_status", "ok")} for r in self.runs()]
+        self.assertEqual(rt.uncertified(runs),
+                         "3 of the 4 runs are not certified: 1 at the time limit, "
+                         "1 after an LP the backend could not solve, "
+                         "1 killed (MOSEK path, `Sydney`).")
+
+    def test_reported_objective_is_named(self):
+        def ended(obj, lb, instance):
+            return row(instance=instance, optimal="0", ok="False") | {
+                "exit_status": "ok", "objective": obj, "lower_bound": lb}
+        runs = [ended("5.0", "5.000", "a"), ended("6.0", "5.0", "b"), ended("-inf", "", "c")]
+        self.assertEqual(rt.uncertified_bounds(runs),
+                         "An uncertified run reports its Lagrangian lower bound (1 of 3), "
+                         "an upper bound (HiGHS tree, `b`) or `-inf` (HiGHS tree, `c`).")
+        with self.assertRaises(ValueError):
+            rt.uncertified_bounds([ended("4.0", "5.0", "d")])
+
+
+class BoundedPricingTest(unittest.TestCase):
+    def cell(self, family, solver, form, pr, off, on):
+        return {"family": family, "solver": solver, "formulation": form,
+                "t_pr_off": str(pr), "t_tot_off": str(off), "t_tot_on": str(on)}
+
+    def test_shares_are_summed_per_group_and_savings_per_backend(self):
+        ablation = {
+            "families": [self.cell("intermodal", "copt-cpu", "tree", 8, 10, 9.5),
+                         self.cell("intermodal", "copt-cpu", "tree", 72, 90, 85.5),
+                         self.cell("grid", "copt-gpu", "tree", 1, 100, 100),
+                         self.cell("planar", "copt-gpu", "path", 3, 100, 101),
+                         self.cell("transportation", "copt-gpu", "tree", 30, 100, 98)],
+            "backends": [self.cell("intermodal", "mosek", "path", 85, 100, 98),
+                         self.cell("intermodal", "highs", "path", 40, 100, 120)],
+        }
+        self.assertEqual(rt.bounded_pricing(ablation), {
+            "bp-share": "80–85", "bp-saving-copt": "5", "bp-saving-mosek": "2",
+            "bp-share-elsewhere": "1–3"})
 
     def test_family_count_differing_from_the_header_refused(self):
         rows = [r for r in rt.load(rt.DEFAULT_CSV)
@@ -113,9 +173,25 @@ class MetricTest(unittest.TestCase):
 
 class ReplaceBlockTest(unittest.TestCase):
     def test_replaces_only_between_markers(self):
-        text = "a\n<!-- t:start -->\nold\n<!-- t:end -->\nb\n"
-        self.assertEqual(rt.replace_block(text, "t", "new"),
-                         "a\n<!-- t:start -->\nnew\n<!-- t:end -->\nb\n")
+        t = "results-table"
+        text = f"a\n<!-- {t}:start -->\nold\n<!-- {t}:end -->\nb\n"
+        self.assertEqual(rt.replace_block(text, t, "new"),
+                         f"a\n<!-- {t}:start -->\nnew\n<!-- {t}:end -->\nb\n")
+
+    def test_a_phrase_is_replaced_inside_its_line(self):
+        text = "- is <!-- p:start -->old<!-- p:end -->% of it\n"
+        self.assertEqual(rt.replace_block(text, "p", "1–3"),
+                         "- is <!-- p:start -->1–3<!-- p:end -->% of it\n")
+        with self.assertRaises(ValueError):
+            rt.replace_block("<!-- p:start -->\nold\n<!-- p:end -->", "p", "x")
+
+    def test_every_page_carries_its_markers_once(self):
+        for page, names in rt.PAGES.items():
+            with open(os.path.join(REPO, page)) as f:
+                text = f.read()
+            for name in names:
+                with self.subTest(page=page, name=name):
+                    rt.replace_block(text, name, "x")
 
     def test_missing_or_repeated_markers_refused(self):
         for text in ("no markers", "<!-- t:end --><!-- t:start -->",

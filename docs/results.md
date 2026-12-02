@@ -11,8 +11,8 @@
 ## Known issues
 
 - Intermodal runs with `--strategy pricer-heavy --bounded-pricing`, the other families with the defaults.
-- 20 of the 440 runs are not certified: 14 at the time limit, 5 after an LP the backend could not solve, 1 killed (MOSEK path, `Sydney`).
-- An uncertified run reports its Lagrangian lower bound (17 of 19), an upper bound (MOSEK path, `Philadelphia`) or `-inf` (cuOpt path, `Sydney`).
+- <!-- uncertified:start -->20 of the 440 runs are not certified: 14 at the time limit, 5 after an LP the backend could not solve, 1 killed (MOSEK path, `Sydney`).<!-- uncertified:end -->
+- <!-- uncertified-bounds:start -->An uncertified run reports its Lagrangian lower bound (17 of 19), an upper bound (MOSEK path, `Philadelphia`) or `-inf` (cuOpt path, `Sydney`).<!-- uncertified-bounds:end -->
 - The cuOpt path master runs out of GPU memory on the high-commodity instances.
 - Times belong to this host; objectives of certified runs reproduce elsewhere.
 

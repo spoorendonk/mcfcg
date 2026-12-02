@@ -81,11 +81,9 @@ formulation is the paper's. Pseudo-code and the iteration log: [method](docs/met
 - **Metric:** shifted geometric mean in seconds (shift 10 s), unsolved at the
   limit; solved is certified optimal and matching the reference. Path / tree:
   ratio of the means, 95% paired bootstrap interval; tied within 5%.
-- **Claim:** tree's mean is lower on every backend, 1.4 to 1.9 times, with the
-  interval above 1 on HiGHS, MOSEK and COPT (CPU), and tree solves 43 or 44
-  instances to path's 38 to 42.
+- **Claim:** <!-- claim:start -->tree's mean is lower on every backend, 1.4 to 1.9 times, with the interval above 1 on HiGHS, MOSEK and COPT (CPU), and tree solves 43 or 44 instances to path's 38 to 42.<!-- claim:end -->
 - **Caveat:** intermodal runs with `--strategy pricer-heavy --bounded-pricing`;
-  20 of the 440 runs are not certified ([known issues](docs/results.md#known-issues)).
+  some runs are not certified ([known issues](docs/results.md#known-issues)).
 
 Per family, versions and reproduction: [results](docs/results.md).
 

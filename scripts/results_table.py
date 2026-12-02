@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the results tables of README.md and docs/results.md from the CSV.
+"""Write every number from runs on README.md and the docs pages from the CSVs.
 
 The tables aggregate `results/cg_benchmark.csv` the way the paper's main table
 does (arXiv:2509.24656v3, Table 2): per LP backend and formulation, the shifted
@@ -15,11 +15,17 @@ geometric mean of the wall-clock time and the number of instances solved.
   slower: a solved run beats an unsolved one, and otherwise shifted times
   within 5% of each other are a tie.
 
-Each table sits between a pair of markers in its page,
-`<!-- <name>:start -->` and `<!-- <name>:end -->`; this script replaces what is
-between them and leaves the rest of the page alone.
+The prose numbers come from the same rows: the README's claim and the
+uncertified runs listed under Known issues (`results/cg_benchmark.csv`), and
+the method page's bounded-pricing percentages (`results/ablation/*/summary.csv`,
+see `bounded_pricing`).
 
-    python3 scripts/results_table.py           # rewrite the tables
+Each table or phrase sits between a pair of markers in its page,
+`<!-- <name>:start -->` and `<!-- <name>:end -->`; this script replaces what is
+between them and leaves the rest of the page alone. A table's markers are on
+lines of their own; a phrase's sit inside its sentence.
+
+    python3 scripts/results_table.py           # rewrite the tables and phrases
     python3 scripts/results_table.py --check   # exit 1 if a page differs
 
 ctest runs the `--check` form as `Results.Table`.
@@ -35,6 +41,8 @@ from collections import defaultdict
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_CSV = os.path.join(REPO, "results", "cg_benchmark.csv")
+ABLATION = {name: os.path.join(REPO, "results", "ablation", name, "summary.csv")
+            for name in ("families", "backends")}
 
 SHIFT = 10.0
 TIME_LIMIT = 7200.0
@@ -53,11 +61,16 @@ BACKENDS = [
 FORMULATIONS = ["tree", "path"]
 FAMILIES = ["grid", "planar", "transportation", "intermodal"]
 
-# page (relative to the repository) -> the tables it carries
+# page (relative to the repository) -> the tables and phrases it carries
 PAGES = {
-    "README.md": ["results-table"],
-    os.path.join("docs", "results.md"): ["results-table", "family-table"],
+    "README.md": ["results-table", "claim"],
+    os.path.join("docs", "results.md"): ["results-table", "family-table",
+                                         "uncertified", "uncertified-bounds"],
+    os.path.join("docs", "method.md"): ["bp-share", "bp-saving-copt",
+                                        "bp-saving-mosek", "bp-share-elsewhere"],
 }
+TABLES = {"results-table", "family-table"}  # the rest are phrases
+NAMES = dict(BACKENDS)
 
 
 def load(path):
@@ -219,6 +232,127 @@ def family_table(rows):
     return "\n".join(lines)
 
 
+def span(lo, hi, joiner):
+    """'43', '43 or 44' or '38 to 42' (joiner 'to'), '78–85' (joiner '–')."""
+    if lo == hi:
+        return f"{lo}"
+    if joiner == "to" and hi == lo + 1:
+        return f"{lo} or {hi}"
+    return f"{lo} {joiner} {hi}" if joiner == "to" else f"{lo}{joiner}{hi}"
+
+
+def series(items, last="and"):
+    return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} {last} {items[-1]}"
+
+
+def claim(rows):
+    """The README's claim: tree's mean against path's on every backend."""
+    agg = aggregate(rows)
+    stats = {s: ratio_ci(paired(rows, s)) for s, _ in BACKENDS}
+    if any(r <= 1 for r, _, _ in stats.values()):
+        raise ValueError("tree's mean is no longer lower on every backend: rewrite the claim")
+    clear = [NAMES[s] for s, (_, lo, _) in stats.items() if lo > 1]
+    if not clear:
+        raise ValueError("no interval is above 1 any more: rewrite the claim")
+    ratios = [round(r, 1) for r, _, _ in stats.values()]
+    solved = {f: [agg[(s, f)][1] for s, _ in BACKENDS] for f in FORMULATIONS}
+    where = "every backend" if len(clear) == len(BACKENDS) else series(clear)
+    return (f"tree's mean is lower on every backend, {span(min(ratios), max(ratios), 'to')} "
+            f"times, with the interval above 1 on {where}, and tree solves "
+            f"{span(min(solved['tree']), max(solved['tree']), 'to')} instances to path's "
+            f"{span(min(solved['path']), max(solved['path']), 'to')}.")
+
+
+def run_name(row):
+    return f"{NAMES[row['solver']]} {row['formulation']}, `{row['instance']}`"
+
+
+def uncertified(rows):
+    """Known issues: how many runs are not certified, and how each ended."""
+    bad = [r for r in rows if r["optimal"] != "1"]
+    killed = [r for r in bad if r["exit_status"].startswith("killed")]
+    rest = [r for r in bad if r not in killed]
+    at_limit = [r for r in rest if float(r["time"]) >= TIME_LIMIT]
+    early = [r for r in rest if float(r["time"]) < TIME_LIMIT]
+    parts = []
+    if at_limit:
+        parts.append(f"{len(at_limit)} at the time limit")
+    if early:
+        parts.append(f"{len(early)} after an LP the backend could not solve")
+    if killed:
+        parts.append(f"{len(killed)} killed ({'; '.join(run_name(r) for r in killed)})")
+    return (f"{len(bad)} of the {len(rows)} runs are not certified: "
+            f"{', '.join(parts)}.")
+
+
+def uncertified_bounds(rows):
+    """Known issues: what an uncertified run that ended reports as its objective."""
+    ended = [r for r in rows if r["optimal"] != "1"
+             and not r["exit_status"].startswith("killed")]
+    lower, upper, minus_inf = [], [], []
+    for r in ended:
+        obj = float(r["objective"])
+        if obj == -math.inf:
+            minus_inf.append(r)
+        elif obj == float(r["lower_bound"]):
+            lower.append(r)
+        elif obj > float(r["lower_bound"]):
+            upper.append(r)
+        else:
+            raise ValueError(f"{run_name(r)}: objective below its lower bound")
+    parts = []
+    if lower:
+        parts.append(f"its Lagrangian lower bound ({len(lower)} of {len(ended)})")
+    if upper:
+        parts.append(f"an upper bound ({'; '.join(run_name(r) for r in upper)})")
+    if minus_inf:
+        parts.append(f"`-inf` ({'; '.join(run_name(r) for r in minus_inf)})")
+    return f"An uncertified run reports {series(parts, 'or')}."
+
+
+def load_ablation():
+    return {name: load(path) for name, path in ABLATION.items()}
+
+
+def bounded_pricing(ablation):
+    """The method page's bounded-pricing percentages, from both ablation rounds.
+
+    Pricing share is the off arm's pricing time over its wall clock, summed over
+    a (round, family, backend, formulation) group's cells; the saving is the on
+    arm's wall clock over the off arm's, summed over a (round, backend) group on
+    intermodal. Grid and planar come from round (a) alone: its transportation
+    cells are 6 of the 9 instances and do not stand for the family.
+    """
+    share = defaultdict(lambda: [0.0, 0.0])
+    wall = defaultdict(lambda: [0.0, 0.0])
+    for rnd, rows in ablation.items():
+        for r in rows:
+            g = share[(rnd, r["family"], r["solver"], r["formulation"])]
+            g[0] += float(r["t_pr_off"])
+            g[1] += float(r["t_tot_off"])
+            if r["family"] == "intermodal":
+                w = wall[(rnd, r["solver"])]
+                w[0] += float(r["t_tot_off"])
+                w[1] += float(r["t_tot_on"])
+    share = {k: 100 * pr / tot for k, (pr, tot) in share.items()}
+    saving = {k: 100 * (1 - on / off) for k, (off, on) in wall.items()}
+
+    def pct_span(values):
+        if not values:
+            raise ValueError("no ablation cells for a bounded-pricing number")
+        return span(round(min(values)), round(max(values)), "–")
+
+    copt, mosek = ("copt-cpu", "copt-gpu"), ("mosek",)
+    return {
+        "bp-share": pct_span([v for (_, fam, s, _), v in share.items()
+                              if fam == "intermodal" and s in copt + mosek]),
+        "bp-saving-copt": pct_span([v for (_, s), v in saving.items() if s in copt]),
+        "bp-saving-mosek": pct_span([v for (_, s), v in saving.items() if s in mosek]),
+        "bp-share-elsewhere": pct_span([v for (rnd, fam, _, _), v in share.items()
+                                        if rnd == "families" and fam in ("grid", "planar")]),
+    }
+
+
 def replace_block(text, name, block):
     start, end = f"<!-- {name}:start -->", f"<!-- {name}:end -->"
     i, j = text.find(start), text.find(end)
@@ -226,11 +360,17 @@ def replace_block(text, name, block):
         raise ValueError(f"markers {start} … {end} not found in order")
     if text.find(start, i + 1) >= 0 or text.find(end, j + 1) >= 0:
         raise ValueError(f"markers {start} … {end} appear more than once")
-    return text[: i + len(start)] + "\n" + block + "\n" + text[j:]
+    if name in TABLES:
+        return text[: i + len(start)] + "\n" + block + "\n" + text[j:]
+    if "\n" in text[i:j]:
+        raise ValueError(f"phrase markers {start} … {end} must sit on one line")
+    return text[: i + len(start)] + block + text[j:]
 
 
-def render(rows):
-    return {"results-table": aggregate_table(rows), "family-table": family_table(rows)}
+def render(rows, ablation):
+    return {"results-table": aggregate_table(rows), "family-table": family_table(rows),
+            "claim": claim(rows), "uncertified": uncertified(rows),
+            "uncertified-bounds": uncertified_bounds(rows), **bounded_pricing(ablation)}
 
 
 def main():
@@ -238,10 +378,10 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--csv", default=DEFAULT_CSV, help="the benchmark table")
     ap.add_argument("--check", action="store_true",
-                    help="change nothing; exit 1 if a page's table differs")
+                    help="change nothing; exit 1 if a page's table or phrase differs")
     args = ap.parse_args()
 
-    tables = render(load(args.csv))
+    tables = render(load(args.csv), load_ablation())
     stale = []
     for page, names in PAGES.items():
         path = os.path.join(REPO, page)
@@ -259,7 +399,7 @@ def main():
                 f.write(new)
             print(f"updated {page}")
     if stale:
-        sys.exit(f"stale results table in {', '.join(stale)}: "
+        sys.exit(f"stale results numbers in {', '.join(stale)}: "
                  "run python3 scripts/results_table.py")
 
 
