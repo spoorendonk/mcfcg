@@ -11,8 +11,8 @@
 ## Known issues
 
 - Intermodal runs with `--strategy pricer-heavy --bounded-pricing`, the other families with the defaults.
-- <!-- uncertified:start -->20 of the 440 runs are not certified: 14 at the time limit, 5 after an LP the backend could not solve, 1 killed (MOSEK path, `Sydney`).<!-- uncertified:end -->
-- <!-- uncertified-bounds:start -->An uncertified run reports its Lagrangian lower bound (17 of 19), an upper bound (MOSEK path, `Philadelphia`) or `-inf` (cuOpt path, `Sydney`).<!-- uncertified-bounds:end -->
+- Not certified: <!-- uncertified:start -->20 of the 440 runs: 14 at the time limit, 5 earlier, 1 killed (MOSEK path, `Sydney`)<!-- uncertified:end -->. The runs that stopped before the limit did so after an LP the backend could not solve.
+- An uncertified run reports <!-- uncertified-bounds:start -->its Lagrangian lower bound (17 of 19), an upper bound (MOSEK path, `Philadelphia`) or `-inf` (cuOpt path, `Sydney`)<!-- uncertified-bounds:end -->.
 - The cuOpt path master runs out of GPU memory on the high-commodity instances.
 - Times belong to this host; objectives of certified runs reproduce elsewhere.
 
@@ -57,7 +57,7 @@ python3 scripts/results_table.py
 python3 scripts/benchmark_solvers.py --formulations path,tree --out runs/all.csv --logdir runs/all
 python3 scripts/check_reproduction.py runs/all.csv
 
-# The grid row of "By family" on HiGHS, about 15 minutes
+# Only the grid row of "By family", on HiGHS
 python3 scripts/benchmark_solvers.py --families grid --solvers highs --formulations path,tree --out runs/grid.csv --logdir runs/grid
 python3 scripts/check_reproduction.py runs/grid.csv
 ```

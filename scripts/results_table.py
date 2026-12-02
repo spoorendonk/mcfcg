@@ -17,8 +17,8 @@ geometric mean of the wall-clock time and the number of instances solved.
 
 The prose numbers come from the same rows: the README's claim and the
 uncertified runs listed under Known issues (`results/cg_benchmark.csv`), and
-the method page's bounded-pricing percentages (`results/ablation/*/summary.csv`,
-see `bounded_pricing`).
+the method page's bounded-pricing percentages (`results/ablation/*/summary.csv`
+and the main CSV, see `bounded_pricing`).
 
 Each table or phrase sits between a pair of markers in its page,
 `<!-- <name>:start -->` and `<!-- <name>:end -->`; this script replaces what is
@@ -233,10 +233,11 @@ def family_table(rows):
 
 
 def span(lo, hi, joiner):
-    """'43', '43 or 44' or '38 to 42' (joiner 'to'), '78–85' (joiner '–')."""
+    """'43', '43 or 44' or '38 to 42' (joiner 'to'), '78–85' (joiner '–').
+    'or' is for neighbouring counts only, never for two ratios 1 apart."""
     if lo == hi:
         return f"{lo}"
-    if joiner == "to" and hi == lo + 1:
+    if joiner == "to" and isinstance(lo, int) and hi == lo + 1:
         return f"{lo} or {hi}"
     return f"{lo} {joiner} {hi}" if joiner == "to" else f"{lo}{joiner}{hi}"
 
@@ -267,36 +268,56 @@ def run_name(row):
     return f"{NAMES[row['solver']]} {row['formulation']}, `{row['instance']}`"
 
 
-def uncertified(rows):
-    """Known issues: how many runs are not certified, and how each ended."""
+def run_names(rows):
+    return "; ".join(run_name(r) for r in rows)
+
+
+def not_certified(rows):
     bad = [r for r in rows if r["optimal"] != "1"]
+    if not bad:
+        raise ValueError("every run is certified: rewrite Known issues")
+    return bad
+
+
+def uncertified(rows):
+    """Known issues: how many runs are not certified, and how each ended.
+
+    The CSV records how a run ended, not why: a run that stopped before the
+    limit with exit status ok is counted as stopping early, and the page says
+    why in its own words."""
+    bad = not_certified(rows)
     killed = [r for r in bad if r["exit_status"].startswith("killed")]
-    rest = [r for r in bad if r not in killed]
-    at_limit = [r for r in rest if float(r["time"]) >= TIME_LIMIT]
-    early = [r for r in rest if float(r["time"]) < TIME_LIMIT]
+    failed = [r for r in bad if r["exit_status"] != "ok" and r not in killed]
+    ok = [r for r in bad if r["exit_status"] == "ok"]
+    at_limit = [r for r in ok if float(r["time"]) >= TIME_LIMIT]
+    early = [r for r in ok if float(r["time"]) < TIME_LIMIT]
     parts = []
     if at_limit:
         parts.append(f"{len(at_limit)} at the time limit")
     if early:
-        parts.append(f"{len(early)} after an LP the backend could not solve")
+        parts.append(f"{len(early)} earlier")
+    if failed:
+        parts.append(f"{len(failed)} in an error ({run_names(failed)})")
     if killed:
-        parts.append(f"{len(killed)} killed ({'; '.join(run_name(r) for r in killed)})")
-    return (f"{len(bad)} of the {len(rows)} runs are not certified: "
-            f"{', '.join(parts)}.")
+        parts.append(f"{len(killed)} killed ({run_names(killed)})")
+    return f"{len(bad)} of the {len(rows)} runs: {', '.join(parts)}"
 
 
 def uncertified_bounds(rows):
-    """Known issues: what an uncertified run that ended reports as its objective."""
-    ended = [r for r in rows if r["optimal"] != "1"
-             and not r["exit_status"].startswith("killed")]
+    """Known issues: what an uncertified run that reported an objective reports.
+
+    The objective is the best feasible value, else the lower bound, else -inf
+    (`mcfcg_cli --help`)."""
+    ended = [r for r in not_certified(rows) if r["objective"] != ""]
     lower, upper, minus_inf = [], [], []
     for r in ended:
         obj = float(r["objective"])
+        lb = float(r["lower_bound"]) if r["lower_bound"] != "" else None
         if obj == -math.inf:
             minus_inf.append(r)
-        elif obj == float(r["lower_bound"]):
+        elif lb is not None and obj == lb:
             lower.append(r)
-        elif obj > float(r["lower_bound"]):
+        elif lb is None or obj > lb:
             upper.append(r)
         else:
             raise ValueError(f"{run_name(r)}: objective below its lower bound")
@@ -304,52 +325,68 @@ def uncertified_bounds(rows):
     if lower:
         parts.append(f"its Lagrangian lower bound ({len(lower)} of {len(ended)})")
     if upper:
-        parts.append(f"an upper bound ({'; '.join(run_name(r) for r in upper)})")
+        parts.append(f"an upper bound ({run_names(upper)})")
     if minus_inf:
-        parts.append(f"`-inf` ({'; '.join(run_name(r) for r in minus_inf)})")
-    return f"An uncertified run reports {series(parts, 'or')}."
+        parts.append(f"`-inf` ({run_names(minus_inf)})")
+    if not parts:
+        raise ValueError("no uncertified run reports an objective: rewrite Known issues")
+    return series(parts, "or")
 
 
 def load_ablation():
     return {name: load(path) for name, path in ABLATION.items()}
 
 
-def bounded_pricing(ablation):
-    """The method page's bounded-pricing percentages, from both ablation rounds.
+def bounded_pricing(rows, ablation):
+    """The method page's bounded-pricing percentages.
 
-    Pricing share is the off arm's pricing time over its wall clock, summed over
-    a (round, family, backend, formulation) group's cells; the saving is the on
-    arm's wall clock over the off arm's, summed over a (round, backend) group on
-    intermodal. Grid and planar come from round (a) alone: its transportation
-    cells are 6 of the 9 instances and do not stand for the family.
+    On intermodal, from both ablation rounds: the pricing share is the off arm's
+    pricing time over its wall clock, summed over a (round, backend,
+    formulation) group's cells, and the saving is one minus the on arm's wall
+    clock over the off arm's, summed over a (round, backend) group.
+
+    Elsewhere, from the main benchmark (`rows`), because the ablation covered
+    only some of the planar and transportation instances: the largest pricing
+    share of any (family, backend, formulation) group outside intermodal, its
+    pricing time over its wall clock summed over the group's runs.
     """
     share = defaultdict(lambda: [0.0, 0.0])
     wall = defaultdict(lambda: [0.0, 0.0])
-    for rnd, rows in ablation.items():
-        for r in rows:
-            g = share[(rnd, r["family"], r["solver"], r["formulation"])]
+    for rnd, cells in ablation.items():
+        for r in cells:
+            if r["family"] != "intermodal":
+                continue
+            g = share[(rnd, r["solver"], r["formulation"])]
             g[0] += float(r["t_pr_off"])
             g[1] += float(r["t_tot_off"])
-            if r["family"] == "intermodal":
-                w = wall[(rnd, r["solver"])]
-                w[0] += float(r["t_tot_off"])
-                w[1] += float(r["t_tot_on"])
+            w = wall[(rnd, r["solver"])]
+            w[0] += float(r["t_tot_off"])
+            w[1] += float(r["t_tot_on"])
     share = {k: 100 * pr / tot for k, (pr, tot) in share.items()}
     saving = {k: 100 * (1 - on / off) for k, (off, on) in wall.items()}
 
-    def pct_span(values):
+    elsewhere = defaultdict(lambda: [0.0, 0.0])
+    for r in rows:
+        if r["family"] != "intermodal" and r["time_pricing"] != "":
+            g = elsewhere[(r["family"], r["solver"], r["formulation"])]
+            g[0] += float(r["time_pricing"])
+            g[1] += float(r["time"])
+    if not elsewhere:
+        raise ValueError("no pricing times outside intermodal")
+
+    def pct_span(values, positive=False):
         if not values:
             raise ValueError("no ablation cells for a bounded-pricing number")
+        if positive and min(values) <= 0:
+            raise ValueError("the bound no longer saves wall clock: rewrite the method page")
         return span(round(min(values)), round(max(values)), "–")
 
     copt, mosek = ("copt-cpu", "copt-gpu"), ("mosek",)
     return {
-        "bp-share": pct_span([v for (_, fam, s, _), v in share.items()
-                              if fam == "intermodal" and s in copt + mosek]),
-        "bp-saving-copt": pct_span([v for (_, s), v in saving.items() if s in copt]),
-        "bp-saving-mosek": pct_span([v for (_, s), v in saving.items() if s in mosek]),
-        "bp-share-elsewhere": pct_span([v for (rnd, fam, _, _), v in share.items()
-                                        if rnd == "families" and fam in ("grid", "planar")]),
+        "bp-share": pct_span([v for (_, s, _), v in share.items() if s in copt + mosek]),
+        "bp-saving-copt": pct_span([v for (_, s), v in saving.items() if s in copt], True),
+        "bp-saving-mosek": pct_span([v for (_, s), v in saving.items() if s in mosek], True),
+        "bp-share-elsewhere": f"{max(100 * pr / tot for pr, tot in elsewhere.values()):.1f}",
     }
 
 
@@ -370,7 +407,8 @@ def replace_block(text, name, block):
 def render(rows, ablation):
     return {"results-table": aggregate_table(rows), "family-table": family_table(rows),
             "claim": claim(rows), "uncertified": uncertified(rows),
-            "uncertified-bounds": uncertified_bounds(rows), **bounded_pricing(ablation)}
+            "uncertified-bounds": uncertified_bounds(rows),
+            **bounded_pricing(rows, ablation)}
 
 
 def main():

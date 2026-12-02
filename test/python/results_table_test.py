@@ -116,52 +116,7 @@ class MetricTest(unittest.TestCase):
         self.assertEqual(rt.span(38, 42, "to"), "38 to 42")
         self.assertEqual(rt.span(1, 3, "–"), "1–3")
         self.assertEqual(rt.span(2, 2, "–"), "2")
-
-
-class UncertifiedTest(unittest.TestCase):
-    def runs(self):
-        return [row(), row(instance="g2", time="7300", optimal="0", ok="False"),
-                row(instance="g3", time="20", optimal="0", ok="False"),
-                row(solver="mosek", form="path", instance="Sydney", optimal="", ok="")
-                | {"exit_status": "killed SIGKILL"}]
-
-    def test_counts_by_how_the_run_ended(self):
-        runs = [r | {"exit_status": r.get("exit_status", "ok")} for r in self.runs()]
-        self.assertEqual(rt.uncertified(runs),
-                         "3 of the 4 runs are not certified: 1 at the time limit, "
-                         "1 after an LP the backend could not solve, "
-                         "1 killed (MOSEK path, `Sydney`).")
-
-    def test_reported_objective_is_named(self):
-        def ended(obj, lb, instance):
-            return row(instance=instance, optimal="0", ok="False") | {
-                "exit_status": "ok", "objective": obj, "lower_bound": lb}
-        runs = [ended("5.0", "5.000", "a"), ended("6.0", "5.0", "b"), ended("-inf", "", "c")]
-        self.assertEqual(rt.uncertified_bounds(runs),
-                         "An uncertified run reports its Lagrangian lower bound (1 of 3), "
-                         "an upper bound (HiGHS tree, `b`) or `-inf` (HiGHS tree, `c`).")
-        with self.assertRaises(ValueError):
-            rt.uncertified_bounds([ended("4.0", "5.0", "d")])
-
-
-class BoundedPricingTest(unittest.TestCase):
-    def cell(self, family, solver, form, pr, off, on):
-        return {"family": family, "solver": solver, "formulation": form,
-                "t_pr_off": str(pr), "t_tot_off": str(off), "t_tot_on": str(on)}
-
-    def test_shares_are_summed_per_group_and_savings_per_backend(self):
-        ablation = {
-            "families": [self.cell("intermodal", "copt-cpu", "tree", 8, 10, 9.5),
-                         self.cell("intermodal", "copt-cpu", "tree", 72, 90, 85.5),
-                         self.cell("grid", "copt-gpu", "tree", 1, 100, 100),
-                         self.cell("planar", "copt-gpu", "path", 3, 100, 101),
-                         self.cell("transportation", "copt-gpu", "tree", 30, 100, 98)],
-            "backends": [self.cell("intermodal", "mosek", "path", 85, 100, 98),
-                         self.cell("intermodal", "highs", "path", 40, 100, 120)],
-        }
-        self.assertEqual(rt.bounded_pricing(ablation), {
-            "bp-share": "80–85", "bp-saving-copt": "5", "bp-saving-mosek": "2",
-            "bp-share-elsewhere": "1–3"})
+        self.assertEqual(rt.span(1.4, 2.4, "to"), "1.4 to 2.4")  # ratios, not counts
 
     def test_family_count_differing_from_the_header_refused(self):
         rows = [r for r in rt.load(rt.DEFAULT_CSV)
@@ -169,6 +124,73 @@ class BoundedPricingTest(unittest.TestCase):
                         and r["instance"] == "grid1")]
         with self.assertRaises(ValueError):
             rt.family_table(rows)
+
+
+class UncertifiedTest(unittest.TestCase):
+    def runs(self):
+        def bad(instance, time, exit_status="ok", solver="highs", form="tree"):
+            return row(solver=solver, form=form, instance=instance, time=time,
+                       optimal="0", ok="False") | {"exit_status": exit_status}
+        return [row() | {"exit_status": "ok"}, bad("g2", "7300"), bad("g3", "20"),
+                bad("g4", "", "error rc=3", "cuopt", "path"),
+                bad("Sydney", "", "killed SIGKILL", "mosek", "path")]
+
+    def test_counts_by_how_the_run_ended(self):
+        self.assertEqual(rt.uncertified(self.runs()),
+                         "4 of the 5 runs: 1 at the time limit, 1 earlier, "
+                         "1 in an error (cuOpt path, `g4`), 1 killed (MOSEK path, `Sydney`)")
+
+    def test_every_run_certified_is_refused_by_name(self):
+        for fn in (rt.uncertified, rt.uncertified_bounds):
+            with self.assertRaisesRegex(ValueError, "every run is certified"):
+                fn([row() | {"exit_status": "ok"}])
+
+    def test_reported_objective_is_named(self):
+        def ended(obj, lb, instance):
+            return row(instance=instance, optimal="0", ok="False") | {
+                "exit_status": "ok", "objective": obj, "lower_bound": lb}
+        runs = [ended("5.0", "5.000", "a"), ended("6.0", "5.0", "b"), ended("-inf", "", "c"),
+                ended("7.0", "", "d"), ended("", "", "e")]
+        self.assertEqual(rt.uncertified_bounds(runs),
+                         "its Lagrangian lower bound (1 of 4), an upper bound "
+                         "(HiGHS tree, `b`; HiGHS tree, `d`) or `-inf` (HiGHS tree, `c`)")
+        with self.assertRaises(ValueError):
+            rt.uncertified_bounds([ended("4.0", "5.0", "f")])
+
+
+class BoundedPricingTest(unittest.TestCase):
+    def cell(self, family, solver, form, pr, off, on):
+        return {"family": family, "solver": solver, "formulation": form,
+                "t_pr_off": str(pr), "t_tot_off": str(off), "t_tot_on": str(on)}
+
+    def bench(self, family, solver, form, pricing, time):
+        return row(solver=solver, form=form) | {
+            "family": family, "time_pricing": str(pricing), "time": str(time)}
+
+    def test_shares_and_savings_are_summed_per_group_not_averaged_per_cell(self):
+        # The two copt-cpu cells: 9/10 and 66/90, so 75/100 summed, 82/100
+        # averaged; their saving is 5/100 summed, (10% + 1/90) / 2 averaged.
+        ablation = {
+            "families": [self.cell("intermodal", "copt-cpu", "tree", 9, 10, 9),
+                         self.cell("intermodal", "copt-cpu", "tree", 66, 90, 86),
+                         self.cell("grid", "copt-gpu", "tree", 50, 100, 90)],
+            "backends": [self.cell("intermodal", "mosek", "path", 85, 100, 98),
+                         self.cell("intermodal", "highs", "path", 40, 100, 120)],
+        }
+        rows = [self.bench("grid", "copt-gpu", "tree", 1, 50),
+                self.bench("grid", "copt-gpu", "tree", 2, 50),
+                self.bench("planar", "highs", "path", 1, 200),
+                self.bench("intermodal", "copt-cpu", "tree", 80, 100),
+                self.bench("transportation", "mosek", "tree", "", 7200)]
+        self.assertEqual(rt.bounded_pricing(rows, ablation), {
+            "bp-share": "75–85", "bp-saving-copt": "5", "bp-saving-mosek": "2",
+            "bp-share-elsewhere": "3.0"})
+
+    def test_a_saving_that_turns_into_a_cost_is_refused(self):
+        ablation = {"families": [self.cell("intermodal", "copt-cpu", "tree", 8, 10, 11)],
+                    "backends": [self.cell("intermodal", "mosek", "tree", 8, 10, 9)]}
+        with self.assertRaisesRegex(ValueError, "no longer saves"):
+            rt.bounded_pricing([self.bench("grid", "highs", "tree", 1, 10)], ablation)
 
 
 class ReplaceBlockTest(unittest.TestCase):
@@ -184,6 +206,19 @@ class ReplaceBlockTest(unittest.TestCase):
                          "- is <!-- p:start -->1–3<!-- p:end -->% of it\n")
         with self.assertRaises(ValueError):
             rt.replace_block("<!-- p:start -->\nold\n<!-- p:end -->", "p", "x")
+
+    def test_no_line_starts_with_a_phrase_marker(self):
+        # A line starting with `<!--` opens a raw HTML block in CommonMark and
+        # MyST: the phrase after it would render as raw text, or split the
+        # paragraph, and no -W build notices.
+        for page, names in rt.PAGES.items():
+            with open(os.path.join(REPO, page)) as f:
+                lines = f.read().splitlines()
+            for name in set(names) - rt.TABLES:
+                for line in lines:
+                    if f"<!-- {name}:start -->" in line:
+                        with self.subTest(page=page, name=name):
+                            self.assertFalse(line.lstrip(" -*").startswith("<!--"), line)
 
     def test_every_page_carries_its_markers_once(self):
         for page, names in rt.PAGES.items():
