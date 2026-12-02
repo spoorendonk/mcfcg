@@ -39,7 +39,7 @@ CheckOptions:
   # No ClassCase / StructCase / TypeAliasCase on purpose: the type
   # vocabulary is deliberately two-tier — CamelCase for the domain layer
   # (MasterBase, LPSolver, TreePricer) and snake_case for the STL-like
-  # containers and graph algorithms (static_map, d_ary_heap, thread_pool).
+  # containers and graph algorithms (static_map, shortest_path_search, thread_pool).
   # clang-tidy cannot express "either", so this stays unenforced.
   #
   # No LocalConstantCase / ConstexprVariableCase either: setting them to

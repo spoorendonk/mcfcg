@@ -188,10 +188,16 @@ struct zero_potential {
     constexpr int64_t operator[](uint32_t /*v*/) const noexcept { return 0; }
 };
 
-// A vertex potential read from a map, e.g. an A* heuristic. Not owning.
-struct map_potential {
-    const static_map<uint32_t, int64_t>* values;
-    int64_t operator[](uint32_t v) const noexcept { return (*values)[v]; }
+// A vertex potential read from a map, e.g. an A* heuristic. Not owning, and
+// not default-constructible, so an `astar` built without one does not compile.
+class map_potential {
+public:
+    explicit map_potential(const static_map<uint32_t, int64_t>& values) noexcept
+        : _values(&values) {}
+    int64_t operator[](uint32_t v) const noexcept { return (*_values)[v]; }
+
+private:
+    const static_map<uint32_t, int64_t>* _values;
 };
 
 // One shortest-path search over `graph` by `length`, in `ws`. Forward

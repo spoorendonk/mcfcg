@@ -525,7 +525,7 @@ protected:
             }
         }
 
-        astar dijk(_inst->graph, _rc, ws, map_potential{&_lower_bounds});
+        astar dijk(_inst->graph, _rc, ws, map_potential(_lower_bounds));
         dijk.add_source(source_v);
 
         // Frontier f at which the pricing bound stopped the search, empty when

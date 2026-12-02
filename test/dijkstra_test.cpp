@@ -272,7 +272,7 @@ TEST(DijkstraTies, SettleOrderGolden) {
     const auto h = potential_to(tg, 17);
     Fnv1a astar;
     {
-        mcfcg::astar d(tg.graph, tg.length, ws, mcfcg::map_potential{&h});
+        mcfcg::astar d(tg.graph, tg.length, ws, mcfcg::map_potential(h));
         d.add_source(0);
         while (!d.finished()) {
             astar.add(static_cast<uint64_t>(d.min_key()));
@@ -329,7 +329,7 @@ TEST(DijkstraTies, AstarAgreesWithDijkstra) {
     mcfcg::dijkstra plain(tg.graph, tg.length, ws_a);
     plain.add_source(0);
     plain.run();
-    mcfcg::astar star(tg.graph, tg.length, ws_b, mcfcg::map_potential{&h});
+    mcfcg::astar star(tg.graph, tg.length, ws_b, mcfcg::map_potential(h));
     star.add_source(0);
     int64_t last_key = 0;
     uint32_t key_decreases = 0;
