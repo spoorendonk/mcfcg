@@ -11,7 +11,8 @@ mcfcg_cli: column generation for minimum-cost multicommodity flow
 Usage: mcfcg_cli <instance> [options]
 
 <instance> is a CommaLab file, or a TNTP network whose name ends in _net.tntp;
-either may be gzipped (.gz). An option not listed here is an error.
+either may be gzipped (.gz). An option not listed here is a HiGHS option
+(--NAME VALUE below).
 
 Model:
   --formulation path|tree  Decomposition (default: path; tree is the faster
@@ -44,6 +45,13 @@ LP backend:
   --copt-gpu-mode N        COPT barrier: 0 on the CPU, 1 or 2 on the GPU
                            (default: 2)
   --verbose-solver         The backend's own log, on stderr (default: off)
+  --NAME VALUE             Set HiGHS' option NAME, after mcfcg's own settings
+                           (--solver highs only), e.g. --presolve on or
+                           --ipm_optimality_tolerance 1e-8; one HiGHS does
+                           not know either is an error. --solver and
+                           --threads are mcfcg's, and mcfcg sets
+                           run_crossover on every solve. HiGHS' options:
+                           https://ergo-code.github.io/HiGHS/stable/options/definitions/
   The environment variable MCFCG_HIGHS_SOLVER (simplex, ipm, hipo or pdlp)
   picks the HiGHS method (default: hipo).
 

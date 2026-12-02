@@ -43,7 +43,7 @@ private:
     uint32_t _num_rows = 0;
 
 public:
-    explicit HiGHSSolver(bool verbose = false) {
+    explicit HiGHSSolver(bool verbose, const HighsOptions& options) {
         _highs.setOptionValue("output_flag", verbose);
         // Pinned identically across all backends (presolve off, crossover off,
         // tol = BARRIER_TOL) so cross-solver timings compare like for like.
@@ -77,14 +77,29 @@ public:
                                      "BUILD_SHARED_EXTRAS_LIB in CMakeLists.txt; "
                                      "--verbose-solver shows HiGHS' reason)");
         }
+        // The caller's options last, so they win over the settings above.
+        std::string echoed;
+        for (const auto& [name, value] : options) {
+            const std::string setting = std::string(name).append("=").append(value);
+            if (_highs.setOptionValue(name, value) != HighsStatus::kOk) {
+                throw std::invalid_argument("HiGHS rejected option " + setting);
+            }
+            echoed.append(" ").append(setting);
+        }
+        // An option can change the method; the banner and the HiPO fallback
+        // below must name the one HiGHS will run.
+        _highs.getOptionValue("solver", _method);
         HighsModel model;
         model.lp_.sense_ = ObjSense::kMinimize;
         model.lp_.offset_ = 0.0;
         _highs.passModel(std::move(model));
         HighsInt threads = 0;
         _highs.getOptionValue("threads", threads);
-        log_solver_config("highs", highs_version().c_str(), method, /*gpu=*/false,
+        log_solver_config("highs", highs_version().c_str(), _method.c_str(), /*gpu=*/false,
                           static_cast<int>(threads));
+        if (!echoed.empty()) {
+            std::fprintf(stderr, "[lp-options] backend=highs%s\n", echoed.c_str());
+        }
     }
 
     HiGHSSolver(const HiGHSSolver&) = delete;
@@ -277,8 +292,23 @@ public:
 // HiPO patch the hash cannot show; PROVENANCE.txt section 4.
 std::string highs_version() { return std::string(highsVersion()) + "-" + highsGithash(); }
 
-std::unique_ptr<LPSolver> create_lp_solver(bool verbose) {
-    return std::make_unique<HiGHSSolver>(verbose);
+std::unique_ptr<LPSolver> create_lp_solver(bool verbose, const HighsOptions& options) {
+    return std::make_unique<HiGHSSolver>(verbose, options);
+}
+
+HighsOptionCheck check_highs_option(const std::string& name, const std::string& value) {
+    Highs scratch;
+    // Before any query: an unknown name or a bad value is otherwise logged on
+    // stdout, which carries the CLI's result row.
+    scratch.setOptionValue("output_flag", false);
+    HighsOptionType type{};
+    if (scratch.getOptionType(name, type) != HighsStatus::kOk) {
+        return HighsOptionCheck::UnknownName;
+    }
+    if (scratch.setOptionValue(name, value) != HighsStatus::kOk) {
+        return HighsOptionCheck::BadValue;
+    }
+    return HighsOptionCheck::Ok;
 }
 
 }  // namespace mcfcg

@@ -11,6 +11,7 @@
 #include <cstring>
 #include <exception>
 #include <limits>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -80,7 +81,8 @@ static void print_usage(std::FILE* out) {
         "Usage: mcfcg_cli <instance> [options]\n"
         "\n"
         "<instance> is a CommaLab file, or a TNTP network whose name ends in _net.tntp;\n"
-        "either may be gzipped (.gz). An option not listed here is an error.\n"
+        "either may be gzipped (.gz). An option not listed here is a HiGHS option\n"
+        "(--NAME VALUE below).\n"
         "\n"
         "Model:\n"
         "  --formulation path|tree  Decomposition (default: path; tree is the faster\n"
@@ -113,6 +115,13 @@ static void print_usage(std::FILE* out) {
         "  --copt-gpu-mode N        COPT barrier: 0 on the CPU, 1 or 2 on the GPU\n"
         "                           (default: 2)\n"
         "  --verbose-solver         The backend's own log, on stderr (default: off)\n"
+        "  --NAME VALUE             Set HiGHS' option NAME, after mcfcg's own settings\n"
+        "                           (--solver highs only), e.g. --presolve on or\n"
+        "                           --ipm_optimality_tolerance 1e-8; one HiGHS does\n"
+        "                           not know either is an error. --solver and\n"
+        "                           --threads are mcfcg's, and mcfcg sets\n"
+        "                           run_crossover on every solve. HiGHS' options:\n"
+        "                           https://ergo-code.github.io/HiGHS/stable/options/definitions/\n"
         "  The environment variable MCFCG_HIGHS_SOLVER (simplex, ipm, hipo or pdlp)\n"
         "  picks the HiGHS method (default: hipo).\n"
         "\n"
@@ -151,7 +160,7 @@ static void print_version() {
 // in. Extracted from main() so the argument-parsing loop stays within the
 // clang-tidy cognitive-complexity budget — solver selection is its own concern.
 static bool configure_solver(const std::string& solver, bool verbose_solver, int copt_gpu_mode,
-                             mcfcg::CGParams& params) {
+                             const mcfcg::HighsOptions& highs_options, mcfcg::CGParams& params) {
     if (solver == "cuopt") {
 #ifdef MCFCG_USE_CUOPT
         params.solver_factory = [verbose_solver] {
@@ -181,12 +190,20 @@ static bool configure_solver(const std::string& solver, bool verbose_solver, int
         return false;
 #endif
     } else if (solver == "highs") {
-        params.solver_factory = [verbose_solver] {
-            return mcfcg::create_lp_solver(verbose_solver);
+        // Shared, not copied in: a lambda holding a vector has a move that
+        // may throw (bugprone-exception-escape).
+        auto options = std::make_shared<const mcfcg::HighsOptions>(highs_options);
+        params.solver_factory = [verbose_solver, options] {
+            return mcfcg::create_lp_solver(verbose_solver, *options);
         };
     } else {
         std::fprintf(stderr, "Unknown solver '%s'. Valid: highs, copt, cuopt, mosek\n",
                      solver.c_str());
+        return false;
+    }
+    if (!highs_options.empty() && solver != "highs") {
+        std::fprintf(stderr, "Option '--%s' is a HiGHS option, and the solver is %s.\n",
+                     highs_options.front().first.c_str(), solver.c_str());
         return false;
     }
     return true;
@@ -262,6 +279,28 @@ uint32_t parse_u32(const char* flag, const char* text) {
         parse_integer(flag, text, 0, std::numeric_limits<uint32_t>::max()));
 }
 
+// An option mcfcg does not own, `--NAME VALUE`, is HiGHS' option NAME. It is
+// checked here, before the instance is read, so a typo fails at once and
+// names itself; false after printing why.
+bool add_highs_option(const char* flag, const char* value, mcfcg::HighsOptions& options) {
+    const std::string name(std::string_view(flag).substr(2));  // past the "--"
+    switch (mcfcg::check_highs_option(name, value)) {
+        case mcfcg::HighsOptionCheck::Ok:
+            options.emplace_back(name, value);
+            return true;
+        case mcfcg::HighsOptionCheck::UnknownName:
+            std::fprintf(stderr,
+                         "Unknown option '%s': neither mcfcg nor HiGHS has it (--help lists "
+                         "mcfcg's).\n",
+                         flag);
+            return false;
+        case mcfcg::HighsOptionCheck::BadValue:
+            std::fprintf(stderr, "HiGHS option '%s': '%s' is not a valid value.\n", flag, value);
+            return false;
+    }
+    return false;
+}
+
 // One flat argument-parsing dispatch followed by the solve it configures.
 // The one part that was its own concern -- backend selection -- is already
 // extracted as configure_solver above; splitting the rest would only pass
@@ -285,6 +324,7 @@ int run_cli(int argc, char* argv[]) {
     double coef = 0.0;
     bool verbose_solver = false;
     bool stats_only = false;
+    mcfcg::HighsOptions highs_options;
     mcfcg::CGParams params;
 
     for (int i = 1; i < argc; ++i) {
@@ -370,6 +410,11 @@ int run_cli(int argc, char* argv[]) {
                              s.c_str());
                 return EXIT_FAILURE;
             }
+        } else if (std::strncmp(argv[i], "--", 2) == 0 && argv[i][2] != '\0') {
+            if (!add_highs_option(argv[i], argv[i + 1], highs_options)) {
+                return EXIT_FAILURE;
+            }
+            ++i;
         } else {
             std::fprintf(stderr, "Unknown option '%s'.\n", argv[i]);
             print_usage(stderr);
@@ -430,7 +475,7 @@ int run_cli(int argc, char* argv[]) {
     // it never optimizes — but creating a non-HiGHS backend still needs its
     // license/GPU; the default (HiGHS) needs neither.
     if (stats_only) {
-        if (!configure_solver(solver, verbose_solver, copt_gpu_mode, params)) {
+        if (!configure_solver(solver, verbose_solver, copt_gpu_mode, highs_options, params)) {
             return EXIT_FAILURE;
         }
         double sum_arc_costs = 0.0;
@@ -522,7 +567,7 @@ int run_cli(int argc, char* argv[]) {
     params.pricing_batch_size = batch_size;
     params.verbosity = mcfcg::Verbosity::Iteration;
 
-    if (!configure_solver(solver, verbose_solver, copt_gpu_mode, params)) {
+    if (!configure_solver(solver, verbose_solver, copt_gpu_mode, highs_options, params)) {
         return EXIT_FAILURE;
     }
 

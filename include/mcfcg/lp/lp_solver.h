@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace mcfcg {
@@ -138,7 +139,24 @@ public:
 void log_solver_config(const char* backend, const char* version, const char* method, bool gpu,
                        int threads);
 
-std::unique_ptr<LPSolver> create_lp_solver(bool verbose = false);
+// HiGHS options as (name, value) pairs, values spelled as on HiGHS' command
+// line or in its options file ("on", "1e-8", "true").
+using HighsOptions = std::vector<std::pair<std::string, std::string>>;
+
+// `options` are set in order after mcfcg's own settings (presolve off,
+// crossover off, the tolerances and the method), so they can override them,
+// with two exceptions: run_crossover, which solve() sets on every call, and the
+// method a HiPO error falls back to (simplex, for that one LP). A non-empty
+// `options` is echoed on an `[lp-options]` line after the `[lp-config]`
+// banner. An option HiGHS refuses throws std::invalid_argument; check one
+// first with check_highs_option.
+std::unique_ptr<LPSolver> create_lp_solver(bool verbose = false, const HighsOptions& options = {});
+
+enum class HighsOptionCheck : uint8_t { Ok, UnknownName, BadValue };
+
+// Whether HiGHS has an option `name` and accepts `value` for it, checked on a
+// scratch instance, with nothing logged.
+HighsOptionCheck check_highs_option(const std::string& name, const std::string& value);
 
 // The HiGHS compiled in, as "<version>-<githash>": the version field of its
 // [lp-config] banner, and what `mcfcg_cli --version` prints.

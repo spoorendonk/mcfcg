@@ -102,8 +102,10 @@ its sink.
 | `verbosity` | `Verbosity::Silent` (the CLI: `Iteration`) | |
 | `solver_factory` | empty: HiGHS | `--solver` |
 
-`solver_factory` returns a `std::unique_ptr<LPSolver>`: `create_lp_solver()`
-(HiGHS), or, when built in, `create_copt_solver(verbose, gpu_mode)`,
+`solver_factory` returns a `std::unique_ptr<LPSolver>`:
+`create_lp_solver(verbose, options)` (HiGHS; `options` are HiGHS option
+name/value pairs, set after mcfcg's own, as the CLI's `--NAME VALUE`), or, when
+built in, `create_copt_solver(verbose, gpu_mode)`,
 `create_mosek_solver()` or `create_cuopt_solver()` (`mcfcg/lp/lp_solver.h`).
 
 | `CGResult` field | Meaning |

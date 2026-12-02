@@ -144,6 +144,17 @@ class SolveTest(CliTestCase):
                 if solver == "highs":
                     self.assertIn("Running HiPO", stderr)
 
+    # #71: an option mcfcg does not own goes to HiGHS, next to mcfcg's own.
+    # output_flag is mcfcg's --verbose-solver underneath, so HiGHS' log on
+    # stderr shows the option arrived and overrode mcfcg's setting.
+    def test_highs_option_passes_through_beside_an_mcfcg_option(self):
+        expected = reference(os.path.join("commalab", "grid"), "grid1")
+        row, stderr = self.solve(GRID1, "--formulation", "tree", "--output_flag", "true")
+        self.assertEqual(row["formulation"], "tree")
+        self.assert_optimal(row, expected)
+        self.assertIn("[lp-options] backend=highs output_flag=true", stderr)
+        self.assertIn("Running HiPO", stderr)
+
     def test_iteration_cap_stops_uncertified(self):
         row, _ = self.solve(GRID1, "--max-iters", "1")
         self.assertEqual(row["iterations"], "1")
@@ -263,6 +274,26 @@ class ErrorTest(CliTestCase):
         proc = run(CLI, GRID1, "--stats-only", "--formulation", "arc")
         self.assertEqual(proc.returncode, 1)
         self.assertEqual(proc.stdout, "")
+
+    # #71: an option neither mcfcg nor HiGHS knows, or a value HiGHS refuses,
+    # fails before the instance is read (none is given here), with no row.
+    def test_option_neither_mcfcg_nor_highs_knows_is_an_error(self):
+        proc = run(CLI, "no-such-instance", "--no_such_option", "1")
+        self.assertEqual(proc.returncode, 1)
+        self.assertEqual(proc.stdout, "")
+        self.assertIn("Unknown option '--no_such_option': neither mcfcg nor HiGHS", proc.stderr)
+        proc = run(CLI, "no-such-instance", "--presolve", "maybe")
+        self.assertEqual(proc.returncode, 1)
+        self.assertEqual(proc.stdout, "")
+        self.assertIn("HiGHS option '--presolve': 'maybe' is not a valid value", proc.stderr)
+
+    def test_highs_option_under_another_backend_is_an_error(self):
+        for solver in sorted(set(SOLVERS) - {"highs"}):
+            with self.subTest(solver=solver):
+                proc = run(CLI, GRID1, "--solver", solver, "--presolve", "on")
+                self.assertEqual(proc.returncode, 1)
+                self.assertEqual(proc.stdout, "")
+                self.assertIn("is a HiGHS option, and the solver is " + solver, proc.stderr)
 
     def test_backend_not_compiled_in_is_an_error(self):
         for solver in sorted({"copt", "cuopt", "mosek"} - set(SOLVERS)):

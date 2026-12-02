@@ -48,6 +48,53 @@ TEST(LPSolver, HighsRejectedMethodThrows) {
     EXPECT_THROW(mcfcg::create_lp_solver(), std::runtime_error);
 }
 
+// #71: the CLI checks an option it does not own against HiGHS before reading
+// the instance. Nothing reaches stdout, which carries the CLI's result row.
+TEST(LPSolver, CheckHighsOptionTellsUnknownNameFromBadValue) {
+    using mcfcg::HighsOptionCheck;
+    testing::internal::CaptureStdout();
+    EXPECT_EQ(mcfcg::check_highs_option("presolve", "on"), HighsOptionCheck::Ok);
+    EXPECT_EQ(mcfcg::check_highs_option("ipm_optimality_tolerance", "1e-8"), HighsOptionCheck::Ok);
+    EXPECT_EQ(mcfcg::check_highs_option("output_flag", "true"), HighsOptionCheck::Ok);
+    EXPECT_EQ(mcfcg::check_highs_option("no_such_option", "1"), HighsOptionCheck::UnknownName);
+    EXPECT_EQ(mcfcg::check_highs_option("presolve", "maybe"), HighsOptionCheck::BadValue);
+    EXPECT_EQ(mcfcg::check_highs_option("ipm_optimality_tolerance", "tight"),
+              HighsOptionCheck::BadValue);
+    EXPECT_EQ(testing::internal::GetCapturedStdout(), "");
+}
+
+// Options are set after mcfcg's own, so one can override them (here the
+// method), the banner names the method HiGHS will run, and an [lp-options]
+// line echoes what was passed.
+TEST(LPSolver, HighsOptionsOverrideTheDefaultsAndAreEchoed) {
+    const ScopedEnv env("MCFCG_HIGHS_SOLVER", "hipo");
+    testing::internal::CaptureStderr();
+    auto lp = mcfcg::create_lp_solver(false, {{"solver", "simplex"}, {"presolve", "on"}});
+    lp->add_cols({1.0}, {1.0}, {2.0});
+    const auto status = lp->solve();
+    const std::string log = testing::internal::GetCapturedStderr();
+
+    EXPECT_EQ(status, mcfcg::LPStatus::Optimal);
+    EXPECT_DOUBLE_EQ(lp->get_obj(), 1.0);
+    EXPECT_NE(log.find("method=simplex"), std::string::npos) << log;
+    EXPECT_NE(log.find("[lp-options] backend=highs solver=simplex presolve=on\n"),
+              std::string::npos)
+        << log;
+}
+
+TEST(LPSolver, HighsOptionHighsRefusesThrows) {
+    EXPECT_THROW(mcfcg::create_lp_solver(false, {{"no_such_option", "1"}}), std::invalid_argument);
+    EXPECT_THROW(mcfcg::create_lp_solver(false, {{"presolve", "maybe"}}), std::invalid_argument);
+}
+
+TEST(LPSolver, NoHighsOptionsNoEchoLine) {
+    testing::internal::CaptureStderr();
+    auto lp = mcfcg::create_lp_solver();
+    const std::string log = testing::internal::GetCapturedStderr();
+    EXPECT_NE(log.find("[lp-config] backend=highs"), std::string::npos) << log;
+    EXPECT_EQ(log.find("[lp-options]"), std::string::npos) << log;
+}
+
 // #63: HiPO ends some LPs in an error. This one, min -x s.t. x - y <= 1, is
 // unbounded and HiPO says "infeasible or unbounded", which is an error status
 // with crossover off; the solve must be redone with simplex, which settles it,
