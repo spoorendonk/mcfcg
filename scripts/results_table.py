@@ -12,7 +12,8 @@ geometric mean of the wall-clock time and the number of instances solved.
 - Path / tree is the ratio of the two means, with a 95% percentile interval
   from 10,000 paired bootstrap resamples of the instances (seeded, so the
   tables are reproducible), and per instance whether tree is faster, tied or
-  slower: tied when the shifted times are within 5% of each other.
+  slower: a solved run beats an unsolved one, and otherwise shifted times
+  within 5% of each other are a tie.
 
 Each table sits between a pair of markers in its page,
 `<!-- <name>:start -->` and `<!-- <name>:end -->`; this script replaces what is
@@ -113,7 +114,8 @@ def aggregate(rows):
 
 
 def paired(rows, solver):
-    """[(path time, tree time)] per instance for one backend, charged as in the mean."""
+    """[(path time, tree time, path solved, tree solved)] per instance for one
+    backend, the times charged as in the mean."""
     groups = cells(rows, lambda r: (r["solver"], r["family"], r["instance"]))
     pairs = []
     for (s, _, instance), group in sorted(groups.items()):
@@ -122,7 +124,8 @@ def paired(rows, solver):
         by_form = {r["formulation"]: r for r in group}
         if set(by_form) != set(FORMULATIONS):
             raise ValueError(f"{solver}/{instance}: not one run per formulation")
-        pairs.append((charged_time(by_form["path"]), charged_time(by_form["tree"])))
+        path, tree = by_form["path"], by_form["tree"]
+        pairs.append((charged_time(path), charged_time(tree), solved(path), solved(tree)))
     return pairs
 
 
@@ -133,7 +136,7 @@ def ratio_ci(pairs, resamples=RESAMPLES, seed=SEED):
     instance's two times together. Indices come from random() alone, whose
     sequence for a seed is stable across Python versions.
     """
-    logs = [(math.log(p + SHIFT), math.log(t + SHIFT)) for p, t in pairs]
+    logs = [(math.log(p + SHIFT), math.log(t + SHIFT)) for p, t, *_ in pairs]
     n = len(logs)
 
     def ratio(sample):
@@ -150,9 +153,16 @@ def ratio_ci(pairs, resamples=RESAMPLES, seed=SEED):
 
 
 def faster_tied_slower(pairs):
-    """Instances where tree is faster, tied, slower (shifted times, TIE apart)."""
-    faster = sum((p + SHIFT) > TIE * (t + SHIFT) for p, t in pairs)
-    slower = sum((t + SHIFT) > TIE * (p + SHIFT) for p, t in pairs)
+    """Instances where tree is faster, tied, slower. Solved beats unsolved;
+    two solved runs, or two unsolved, compare shifted times, TIE apart."""
+    faster = slower = 0
+    for p, t, p_solved, t_solved in pairs:
+        if p_solved != t_solved:
+            faster += t_solved
+            slower += p_solved
+        else:
+            faster += (p + SHIFT) > TIE * (t + SHIFT)
+            slower += (t + SHIFT) > TIE * (p + SHIFT)
     return faster, len(pairs) - faster - slower, slower
 
 

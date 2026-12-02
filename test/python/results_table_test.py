@@ -10,6 +10,7 @@ Run:  python3 -m unittest discover -s test/python -p '*_test.py'
 """
 
 import os
+import re
 import sys
 import unittest
 
@@ -74,14 +75,33 @@ class MetricTest(unittest.TestCase):
         self.assertLess(r, hi)
         self.assertEqual(rt.ratio_ci(pairs, resamples=500), (r, lo, hi))
         # Tied within 5% of the shifted times: 10 vs 10.9 shifted is 20 vs 20.9.
+        # Solved beats unsolved even within 5%: tree at 6900 s, path at the limit.
+        limit = rt.TIME_LIMIT
         self.assertEqual(rt.faster_tied_slower(
-            [(30.0, 10.0), (10.9, 10.0), (10.0, 30.0), (7200.0, 7200.0)]), (1, 2, 1))
+            [(30.0, 10.0, True, True), (10.9, 10.0, True, True),
+             (10.0, 30.0, True, True), (limit, limit, False, False)]), (1, 2, 1))
+        self.assertEqual(rt.faster_tied_slower(
+            [(limit, 6900.0, False, True), (6900.0, limit, True, False)]), (1, 0, 1))
 
     def test_pairs_need_both_formulations(self):
         with self.assertRaises(ValueError):
             rt.paired([row(form="path"), row(form="tree", instance="g2")], "highs")
-        self.assertEqual(rt.paired([row(form="path", time="3"), row(time="2")], "highs"),
-                         [(3.0, 2.0)])
+        self.assertEqual(
+            rt.paired([row(form="path", time="3", optimal="0"), row(time="2")], "highs"),
+            [(rt.TIME_LIMIT, 2.0, False, True)])
+
+    def test_readme_claim_matches_the_table(self):
+        # The Claim line sits outside the generated table; hold its numbers to it.
+        rows = rt.load(rt.DEFAULT_CSV)
+        stats = {name: rt.ratio_ci(rt.paired(rows, s)) for s, name in rt.BACKENDS}
+        with open(os.path.join(REPO, "README.md")) as f:
+            claim = " ".join(next(p for p in f.read().split("\n- ")
+                                  if p.startswith("**Claim:**")).split())
+        ratios = sorted(round(r, 1) for r, _, _ in stats.values())
+        self.assertIn(f"{ratios[0]} to {ratios[-1]} times", claim)
+        named = re.search(r"interval above 1 on (.+?), and tree", claim)[1]
+        names = re.split(r", | and ", named)
+        self.assertEqual(sorted(names), sorted(n for n, (_, lo, _) in stats.items() if lo > 1))
 
     def test_family_count_differing_from_the_header_refused(self):
         rows = [r for r in rt.load(rt.DEFAULT_CSV)

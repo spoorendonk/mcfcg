@@ -6,7 +6,7 @@
 - **Host:** AMD Ryzen 9 3950X (32 threads), NVIDIA RTX 5070 Ti; 7200 s per run; builds pinned in [`PROVENANCE.txt`](https://github.com/spoorendonk/mcfcg/blob/main/PROVENANCE.txt).
 - **Time:** shifted geometric mean of the wall clock in seconds, shift 10 s, an unsolved run at 7200 s.
 - **Solved:** certified optimal and within 1e-3 of the reference optimum.
-- **Path / tree:** the ratio of the two means, above 1 when tree's is lower, with a 95% percentile interval from 10,000 paired bootstrap resamples of the instances. Tree faster / tied / slower counts instances; tied is shifted times within 5% of each other. Bold: best in its column.
+- **Path / tree:** the ratio of the two means, above 1 when tree's is lower, with a 95% percentile interval from 10,000 paired bootstrap resamples of the instances. Tree faster / tied / slower counts instances: a solved run beats an unsolved one, and otherwise shifted times within 5% of each other are a tie. Bold: best in its column.
 
 ## Known issues
 

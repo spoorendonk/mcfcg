@@ -161,10 +161,6 @@ target_include_directories(mcfcg PUBLIC include)
 target_compile_features(mcfcg PUBLIC cxx_std_23)
 find_package(ZLIB REQUIRED)
 target_link_libraries(mcfcg PUBLIC highs ZLIB::ZLIB)
-# A project that adds this one may link it into a shared library of its own.
-if(NOT PROJECT_IS_TOP_LEVEL)
-    set_target_properties(mcfcg PROPERTIES POSITION_INDEPENDENT_CODE ON)
-endif()
 
 # PUBLIC so the test/CLI binaries (which compile mcfcg's header-only
 # templates as part of their own TUs) also benefit from native tuning.

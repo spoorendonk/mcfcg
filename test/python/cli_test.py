@@ -380,14 +380,22 @@ class HelpTest(CliTestCase):
     # tag it fetches, on stdout, and exits 0 -- after an instance argument too,
     # as --help does, without reading the instance. Off the release tag, in a
     # git checkout, the version carries the commit (cmake/Version.cmake). The
-    # suffix is optional here: whether it is due depends on git state at build
-    # time (a tarball, a tag made after the build), which the test cannot see.
+    # suffix is required only when this checkout is off the tag now; on the
+    # tag, or without git (a tarball), it is optional, since a tag made after
+    # the build is not the binary's fault.
     def test_version_prints_mcfcg_and_highs_versions(self):
         with open(os.path.join(REPO, "CMakeLists.txt")) as f:
             cmake = f.read()
         version = re.search(r"^project\(mcfcg VERSION (\S+) ", cmake, re.MULTILINE)[1]
         highs = re.search(r"HiGHS\.git\n\s+GIT_TAG v(\S+)\n", cmake)[1]
-        expected = re.escape(version) + r"(\+ \([0-9a-f]{7,}\))?"
+        suffix = r"\+ \([0-9a-f]{7,}\)"
+        try:
+            off_tag = os.path.exists(os.path.join(REPO, ".git")) and subprocess.run(
+                ["git", "-C", REPO, "describe", "--tags", "--exact-match",
+                 "--match", f"v{version}", "HEAD"], capture_output=True).returncode != 0
+        except FileNotFoundError:  # no git
+            off_tag = False
+        expected = re.escape(version) + (suffix if off_tag else f"({suffix})?")
         for args in (["--version"], ["no-such-instance", "--version"]):
             with self.subTest(args=args):
                 proc = run(CLI, *args)
