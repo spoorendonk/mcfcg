@@ -131,7 +131,7 @@ public:
         // A caller's solver=... replaces the method the banner and the HiPO
         // fallback go by.
         _highs.getOptionValue("solver", _method);
-        // Two settings run another method than solver names (#73). Since v1.16
+        // Settings that run another method than solver names (#73): since v1.16
         // solver=ipm runs HiPO, or IPX when HiPO's extras are not linked (then
         // solver=hipo is rejected; our CMake always links them). Under
         // run_centring every solver runs IPX, and a redo with simplex would too.
