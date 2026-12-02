@@ -194,6 +194,8 @@ class map_potential {
 public:
     explicit map_potential(const static_map<uint32_t, int64_t>& values) noexcept
         : _values(&values) {}
+    // It keeps a pointer, so a temporary map would dangle.
+    explicit map_potential(static_map<uint32_t, int64_t>&& values) = delete;
     int64_t operator[](uint32_t v) const noexcept { return (*_values)[v]; }
 
 private:
@@ -225,6 +227,12 @@ public:
         : _graph(&graph), _length(&length), _ws(&ws), _potential(potential) {
         _ws->prepare(graph.num_vertices());
     }
+    // The search keeps pointers, so a temporary graph or length map would
+    // dangle.
+    shortest_path_search(static_digraph&& graph, const static_map<arc, length_type>& length,
+                         dijkstra_workspace& ws, Potential potential = {}) = delete;
+    shortest_path_search(const static_digraph& graph, static_map<arc, length_type>&& length,
+                         dijkstra_workspace& ws, Potential potential = {}) = delete;
 
     // Starts the next search in the same workspace.
     void reset() { _ws->prepare(_graph->num_vertices()); }
@@ -286,11 +294,11 @@ public:
     // settled, or none is left to settle. Each target settled is unflagged
     // and counted off `remaining`, so on return the flags left set are the
     // targets not settled and `remaining` is their number.
-    void run_until_targets(static_map<vertex, bool>& is_target, uint32_t& remaining) {
+    void run_until_targets(static_map<vertex, uint8_t>& is_target, uint32_t& remaining) {
         while (remaining > 0 && !finished()) {
             const vertex v = settle_next().first;
-            if (is_target[v]) {
-                is_target[v] = false;
+            if (is_target[v] != 0) {
+                is_target[v] = 0;
                 --remaining;
             }
         }

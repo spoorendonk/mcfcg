@@ -467,7 +467,7 @@ When adding a tunable, decide whether it belongs as a raw CGParams field, in an 
 
 ### Graph layer
 
-`include/mcfcg/graph/` — static digraph in forward- and reverse-star form with typed arc/vertex maps (`static_map`), and one label-setting search, `shortest_path_search` (`dijkstra.h`): forward or backward, plain or A* through a vertex potential, over an indexed 4-ary heap held in a per-thread `dijkstra_workspace` that a search resets only over the vertices the last one reached. It is written from the literature (Johnson 1975, Ahuja–Magnanti–Orlin 1993, Tarjan 1983); the BSL-1.0 code it replaced is gone (#52), so the whole tree is MIT. **Keep the heap's tie-breaking** (strict `<`, first least child, last item to the root on a pop): the pricers' columns follow the settle order, and `DijkstraTies.SettleOrderGolden` pins it.
+`include/mcfcg/graph/` — static digraph in forward- and reverse-star form with typed arc/vertex maps (`static_map`), and one label-setting search, `shortest_path_search` (`dijkstra.h`): forward or backward, plain or A* through a vertex potential, over an indexed 4-ary heap held in a per-thread `dijkstra_workspace` that a search resets only over the vertices the last one reached. It is written from the literature (Johnson 1975, Ahuja–Magnanti–Orlin 1993, Tarjan 1983); the BSL-1.0 code it replaced is gone (#52), so `include/` and `src/` are all MIT. **Keep the heap's tie-breaking** (strict `<`, first least child, last item to the root on a pop): the pricers' columns follow the settle order, and `DijkstraTies.SettleOrderGolden` pins it.
 
 ### I/O
 

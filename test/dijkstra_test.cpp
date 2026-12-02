@@ -131,12 +131,12 @@ TEST_F(DijkstraTest, SeveralSourcesActAsOneSuperSource) {
 TEST_F(DijkstraTest, RunUntilTargetsStopsAtTheLastOne) {
     mcfcg::dijkstra d(graph, lengths, ws);
     d.add_source(0);
-    auto is_target = graph.create_vertex_map<bool>(false);
-    is_target[2] = true;
+    auto is_target = graph.create_vertex_map<uint8_t>(0);
+    is_target[2] = 1;
     uint32_t remaining = 1;
     d.run_until_targets(is_target, remaining);
     EXPECT_EQ(remaining, 0U);
-    EXPECT_FALSE(is_target[2]);
+    EXPECT_EQ(is_target[2], 0);
     EXPECT_TRUE(d.settled(2));
     EXPECT_FALSE(d.settled(3));  // dist 5 > 4: never reached the heap's top
 }

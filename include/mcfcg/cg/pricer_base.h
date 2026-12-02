@@ -150,7 +150,7 @@ protected:
 
     // Per-thread state for parallel pricing
     std::vector<dijkstra_workspace> _workspaces;
-    std::vector<static_map<uint32_t, bool>> _is_targets;
+    std::vector<static_map<uint32_t, uint8_t>> _is_targets;
     std::vector<std::vector<BoundEntry>> _bound_scratch;
     std::vector<std::vector<ColumnT>> _thread_columns;  // reused across batches
     // Per-source LB accumulators.  Writing to a per-source slot (instead
@@ -248,7 +248,7 @@ public:
         _is_targets.clear();
         _is_targets.reserve(num_ws);
         for (uint32_t wi = 0; wi < num_ws; ++wi) {
-            _is_targets.push_back(inst.graph.create_vertex_map<bool>(false));
+            _is_targets.push_back(inst.graph.create_vertex_map<uint8_t>(0));
         }
         _bound_scratch.assign(num_ws, {});
     }
@@ -519,8 +519,8 @@ protected:
             // on the default path even in a debug build.
             assert((!_bounded_pricing || _lower_bounds[sink] == 0) &&
                    "A* heuristic must vanish at every sink");
-            if (!is_target[sink]) {
-                is_target[sink] = true;
+            if (is_target[sink] == 0) {
+                is_target[sink] = 1;
                 ++num_targets;
             }
         }
@@ -559,8 +559,8 @@ protected:
                     break;
                 }
                 auto [settled, g_dist] = dijk.settle_next();
-                if (is_target[settled]) {
-                    is_target[settled] = false;
+                if (is_target[settled] != 0) {
+                    is_target[settled] = 0;
                     --num_targets;
                     tracker.on_settle(dijk, settled, g_dist);
                 }
@@ -575,7 +575,7 @@ protected:
 
         // Clear only the sinks we set (O(commodities-per-source), not O(V)).
         for (uint32_t k : src.commodity_indices) {
-            is_target[_inst->commodities[k].sink] = false;
+            is_target[_inst->commodities[k].sink] = 0;
         }
     }
 

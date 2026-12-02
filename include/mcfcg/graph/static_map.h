@@ -1,93 +1,68 @@
 #pragma once
 
-// A fixed-length array indexed by an integral key: vertex and arc data of a
-// static graph, whose ids run 0 .. n-1 and never change after construction.
+// Vertex or arc data of a static graph: a std::vector whose length is fixed
+// at construction, indexed by the graph's integral vertex or arc ids.
 
-#include <algorithm>
 #include <cassert>
 #include <concepts>
 #include <cstddef>
 #include <iterator>
-#include <memory>
 #include <ranges>
-#include <utility>
+#include <type_traits>
+#include <vector>
 
 namespace mcfcg {
 
 template <std::integral K, typename V>
 class static_map {
+    // std::vector<bool> packs bits and returns proxies, which would make
+    // operator[] and data() lie; flags use uint8_t instead.
+    static_assert(!std::is_same_v<V, bool>, "use uint8_t for flags");
+
 public:
     using key_type = K;
     using mapped_type = V;
     using size_type = std::size_t;
-    using iterator = V*;
-    using const_iterator = const V*;
+    using iterator = std::vector<V>::iterator;
+    using const_iterator = std::vector<V>::const_iterator;
 
-    static_map() noexcept = default;
+    static_map() = default;
 
-    // `n` entries, default-initialised: a trivially constructible V is left
-    // uninitialised, so a map that is filled straight after costs no extra
-    // pass over memory.
-    explicit static_map(size_type n) : _values(std::make_unique_for_overwrite<V[]>(n)), _n(n) {}
+    // `n` value-initialised entries.
+    explicit static_map(size_type n) : _values(n) {}
 
-    static_map(size_type n, const V& value) : static_map(n) { std::ranges::fill(*this, value); }
+    static_map(size_type n, const V& value) : _values(n, value) {}
 
     template <std::random_access_iterator It>
-    static_map(It first, It last) : static_map(static_cast<size_type>(std::distance(first, last))) {
-        std::ranges::copy(first, last, begin());
-    }
+    static_map(It first, It last) : _values(first, last) {}
 
     template <std::ranges::random_access_range R>
     explicit static_map(R&& values)
-        : static_map(std::ranges::begin(values), std::ranges::end(values)) {}
+        : _values(std::ranges::begin(values), std::ranges::end(values)) {}
 
-    static_map(const static_map& other) : static_map(other.begin(), other.end()) {}
-    // A moved-from map is empty, not a size over a null array.
-    static_map(static_map&& other) noexcept
-        : _values(std::move(other._values)), _n(std::exchange(other._n, 0)) {}
-
-    static_map& operator=(const static_map& other) {
-        if (this != &other) {
-            if (_n != other._n) {
-                _values = std::make_unique_for_overwrite<V[]>(other._n);
-                _n = other._n;
-            }
-            std::ranges::copy(other, begin());
-        }
-        return *this;
-    }
-    static_map& operator=(static_map&& other) noexcept {
-        _values = std::move(other._values);
-        _n = std::exchange(other._n, 0);
-        return *this;
-    }
-
-    ~static_map() = default;
-
-    [[nodiscard]] size_type size() const noexcept { return _n; }
+    [[nodiscard]] size_type size() const noexcept { return _values.size(); }
 
     V& operator[](K key) noexcept {
-        assert(static_cast<size_type>(key) < _n);
+        assert(static_cast<size_type>(key) < _values.size());
         return _values[static_cast<size_type>(key)];
     }
     const V& operator[](K key) const noexcept {
-        assert(static_cast<size_type>(key) < _n);
+        assert(static_cast<size_type>(key) < _values.size());
         return _values[static_cast<size_type>(key)];
     }
 
-    V* data() noexcept { return _values.get(); }
-    [[nodiscard]] const V* data() const noexcept { return _values.get(); }
+    V* data() noexcept { return _values.data(); }
+    [[nodiscard]] const V* data() const noexcept { return _values.data(); }
 
-    iterator begin() noexcept { return data(); }
-    iterator end() noexcept { return data() + _n; }
-    [[nodiscard]] const_iterator begin() const noexcept { return data(); }
-    [[nodiscard]] const_iterator end() const noexcept { return data() + _n; }
+    iterator begin() noexcept { return _values.begin(); }
+    iterator end() noexcept { return _values.end(); }
+    [[nodiscard]] const_iterator begin() const noexcept { return _values.begin(); }
+    [[nodiscard]] const_iterator end() const noexcept { return _values.end(); }
 
-    void fill(const V& value) noexcept { std::ranges::fill(*this, value); }
+    void fill(const V& value) { _values.assign(_values.size(), value); }
 
 private:
-    std::unique_ptr<V[]> _values;
-    size_type _n = 0;
+    std::vector<V> _values;
 };
 
 }  // namespace mcfcg
