@@ -470,6 +470,85 @@ class CommittedRoundMixin:
                                  f"{key} {field} drifted from the logs")
 
 
+class SummaryFromRunsTest(unittest.TestCase):
+    """The committed summary.csv must be what the committed runs.csv says.
+
+    The logs are not committed, so CommittedRoundMixin skips on a clone. This
+    is the check that runs everywhere: the method page's bounded-pricing
+    numbers are written from summary.csv, and summary.csv is held here, byte
+    for byte, to the per-run rows beside it.
+    """
+
+    def test_every_round_rebuilds_from_its_runs(self):
+        for name, paths in sorted(abl.ROUNDS.items()):
+            with self.subTest(round=name):
+                runs = abl.load_runs(os.path.join(REPO, paths["runs"]))
+                rows = abl.summarize(runs)
+                out = tempfile.mkdtemp()
+                try:
+                    rebuilt = os.path.join(out, "summary.csv")
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        abl.write_csv(rebuilt, abl.SUMMARY_FIELDS, rows)
+                    with open(rebuilt, "rb") as fh:
+                        got = fh.read()
+                finally:
+                    shutil.rmtree(out, ignore_errors=True)
+                with open(os.path.join(REPO, paths["summary"]), "rb") as fh:
+                    want = fh.read()
+                self.assertEqual(got, want,
+                                 f"{paths['summary']} differs from what {paths['runs']} gives")
+
+    def test_runs_round_trip_through_load_runs(self):
+        """load_runs is write_csv's inverse on every round's runs.csv, so the
+        records summarize() sees are the ones written, types included."""
+        for name, paths in sorted(abl.ROUNDS.items()):
+            with self.subTest(round=name):
+                src = os.path.join(REPO, paths["runs"])
+                out = tempfile.mkdtemp()
+                try:
+                    again = os.path.join(out, "runs.csv")
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        abl.write_csv(again, abl.RUN_FIELDS, abl.load_runs(src))
+                    with open(again, "rb") as fh:
+                        got = fh.read()
+                finally:
+                    shutil.rmtree(out, ignore_errors=True)
+                with open(src, "rb") as fh:
+                    self.assertEqual(got, fh.read())
+
+    def test_every_run_field_has_one_type(self):
+        """A numeric column load_runs left as a string would sort and compare as
+        text in summarize(), so the int and float sets must cover every numeric
+        RUN_FIELDS column, and only those."""
+        strings = {"sweep", "family", "instance", "formulation", "solver", "arm",
+                   "rep", "exit"}
+        self.assertFalse(abl.INT_RUN_FIELDS & abl.FLOAT_RUN_FIELDS)
+        self.assertEqual(abl.INT_RUN_FIELDS | abl.FLOAT_RUN_FIELDS | strings,
+                         set(abl.RUN_FIELDS))
+        self.assertFalse(strings & (abl.INT_RUN_FIELDS | abl.FLOAT_RUN_FIELDS))
+
+    def test_a_blank_cell_is_absent_not_none(self):
+        """summarize() drops a run with no timings by `"t_pr" in r`; a blank
+        read back as None would keep it and fail on its arithmetic."""
+        out = tempfile.mkdtemp()
+        try:
+            path = os.path.join(out, "runs.csv")
+            with open(path, "w", newline="") as fh:
+                w = csv.DictWriter(fh, fieldnames=abl.RUN_FIELDS)
+                w.writeheader()
+                w.writerow({k: "" for k in abl.RUN_FIELDS} |
+                           {"sweep": "s", "iterations": "7", "t_tot": "1.5",
+                            "exit": "non-optimal"})
+            (rec,) = abl.load_runs(path)
+        finally:
+            shutil.rmtree(out, ignore_errors=True)
+        self.assertNotIn("t_pr", rec)
+        self.assertEqual(rec["iterations"], 7)
+        self.assertIsInstance(rec["iterations"], int)
+        self.assertEqual(rec["t_tot"], 1.5)
+        self.assertEqual(rec["exit"], "non-optimal")
+
+
 class CommittedAblationTest(CommittedRoundMixin, unittest.TestCase):
     """Round (a), gh #43: four families at one backend, 3 reps everywhere.
 

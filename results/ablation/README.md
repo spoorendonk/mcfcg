@@ -281,7 +281,10 @@ locally, byte-identically, with no re-solve.
 Two consequences worth stating plainly. A fresh clone does **not** have them, so
 the analyzer has nothing to read and
 `analyze_bounded_pricing_ablation_test.py`'s committed-round tests skip rather
-than fail. And unlike the main benchmark — whose `bench_runs/` logs are
+than fail. What runs everywhere is `SummaryFromRunsTest`: it rebuilds each
+round's `summary.csv` from the committed `runs.csv` beside it, byte for byte,
+so the method page's numbers, written from `summary.csv`, rest on the per-run
+rows. And unlike the main benchmark — whose `bench_runs/` logs are
 regenerable by re-running `benchmark_solvers.py` — these are **not** regenerable
 in the sense that matters: the ablation's claims are wall-clock deltas, and
 re-running produces different ones (see "Two things not to redo"). For anyone who

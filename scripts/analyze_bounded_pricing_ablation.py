@@ -106,7 +106,9 @@ from benchmark_solvers import REPO, parse_csv_row, parse_iteration_table  # noqa
 #
 # These paths are the committed record. An argument-less invocation re-derives
 # every round's runs.csv and summary.csv from them and must be byte-identical to
-# what is tracked -- the CommittedAblationTest subclasses pin exactly that.
+# what is tracked -- the CommittedAblationTest subclasses pin exactly that. The
+# logs are not committed, so on a clone those skip; SummaryFromRunsTest then
+# holds each summary to its runs.csv through load_runs().
 ROUNDS = {
     # Round (a), gh #43 -- one backend (copt-gpu) across four families, 3 reps
     # everywhere, 444 logs / 74 cells.
@@ -288,6 +290,40 @@ def collect(sweeps):
                            instance=instance, formulation=formulation,
                            solver=log_solver, arm=arm, rep=rep)
                 runs.append(rec)
+    return runs
+
+
+# The type parse_log gives each numeric RUN_FIELDS column; the rest are strings.
+INT_RUN_FIELDS = {"commodities", "sources", "iterations", "columns", "optimal",
+                  "bounded_enabled", "fired", "priced"}
+FLOAT_RUN_FIELDS = {"per_source", "objective", "lower_bound", "t_tot", "t_lp",
+                    "t_pr", "t_sp", "fire_rate_pct", "per_price_us"}
+
+
+def load_runs(path):
+    """Read a committed runs.csv back into the records collect() returns.
+
+    The logs are not committed, so this is how summary.csv is held to the
+    per-run rows: summarize(load_runs(runs.csv)) must rebuild it byte for byte.
+    A blank cell is a field parse_log never set, so it stays absent rather than
+    None: summarize() tells a run without timings by `"t_pr" in r`. Floats were
+    written by repr, so float() gives back the very value parsed from the log.
+    """
+    with open(path, newline="") as fh:
+        rows = list(csv.DictReader(fh))
+    runs = []
+    for row in rows:
+        rec = {}
+        for key, val in row.items():
+            if val == "":
+                continue
+            if key in INT_RUN_FIELDS:
+                rec[key] = int(val)
+            elif key in FLOAT_RUN_FIELDS:
+                rec[key] = float(val)
+            else:
+                rec[key] = val
+        runs.append(rec)
     return runs
 
 

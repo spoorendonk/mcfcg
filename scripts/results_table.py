@@ -17,8 +17,9 @@ geometric mean of the wall-clock time and the number of instances solved.
 
 The prose numbers come from the same rows: the README's claim and the
 uncertified runs listed under Known issues (`results/cg_benchmark.csv`), and
-the method page's bounded-pricing percentages (`results/ablation/*/summary.csv`
-and the main CSV, see `bounded_pricing`).
+the method page's bounded-pricing percentages (`results/ablation/*/summary.csv`,
+held by test to the per-run `runs.csv` beside it, and the main CSV, see
+`bounded_pricing`).
 
 Each table or phrase sits between a pair of markers in its page,
 `<!-- <name>:start -->` and `<!-- <name>:end -->`; this script replaces what is
