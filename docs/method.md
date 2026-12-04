@@ -4,9 +4,9 @@ Column generation on a Dantzig-Wolfe decomposition of the minimum-cost
 multicommodity flow problem. The path decomposition is the classical one
 ([Ford and Fulkerson, 1958](https://doi.org/10.1287/mnsc.5.1.97)); the tree
 decomposition, one column per source, is
-[the paper's](https://arxiv.org/abs/2509.24656). The tree model is on the
-[front page](index.md#problem). The algorithms show each method's core and
-leave out guards, tolerances, caps and bookkeeping, which are in the source.
+[the paper's](https://arxiv.org/abs/2509.24656). The algorithms show each
+method's core and leave out guards, tolerances, caps and bookkeeping, which
+are in the source.
 
 | Feature | Default | Values |
 |---|---|---|
@@ -53,8 +53,8 @@ commodity's flow, the second cap each arc's total.
 $$
 \begin{aligned}
 \min\quad & \sum_{k \in K} \sum_{p \in P_k} c_p \lambda^k_p \\
-\text{s.t.}\quad & \sum_{p \in P_k} \lambda^k_p \ge d_k && \forall k \in K \quad [\pi_k \ge 0] \\
-& \sum_{k \in K} \sum_{p \in P_k} [a \in p]\, \lambda^k_p \le u_a && \forall a \in A \quad [\mu_a] \\
+\text{s.t.}\quad & \sum_{p \in P_k} \lambda^k_p \ge d_k && \forall k \in K && [\pi_k \ge 0] \\
+& \sum_{k \in K} \sum_{p \in P_k} [a \in p]\, \lambda^k_p \le u_a && \forall a \in A && [\mu_a \le 0] \\
 & \lambda^k_p \ge 0 && \forall k \in K,\ p \in P_k
 \end{aligned}
 $$
@@ -72,8 +72,8 @@ $$
 $$
 \begin{aligned}
 \min\quad & \sum_{s \in S} \sum_{t \in T_s} c_t \xi_t \\
-\text{s.t.}\quad & \sum_{t \in T_s} \xi_t = 1 && \forall s \in S \quad [\pi_s] \\
-& \sum_{s \in S} \sum_{t \in T_s} f^t_a \xi_t \le u_a && \forall a \in A \quad [\mu_a] \\
+\text{s.t.}\quad & \sum_{t \in T_s} \xi_t = 1 && \forall s \in S && [\pi_s] \\
+& \sum_{s \in S} \sum_{t \in T_s} f^t_a \xi_t \le u_a && \forall a \in A && [\mu_a \le 0] \\
 & \xi_t \ge 0 && \forall s \in S,\ t \in T_s
 \end{aligned}
 $$
