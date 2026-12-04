@@ -272,8 +272,8 @@ re-solves. Add `--round families|backends` to do just one:
 
     python3 scripts/analyze_bounded_pricing_ablation.py
 
-**These logs are not in the repository.** They were tracked up to v0.1.0 and are
-now gitignored like every other per-run log: the published artifact carries
+**These logs are not in the repository.** They were untracked before v0.1.0, so
+no release carries them, and are gitignored like every other per-run log: the published artifact carries
 consolidated CSVs and documentation, not raw runs. They are kept on disk in a
 working checkout so the analyzer above still re-derives both rounds' CSVs
 locally, byte-identically, with no re-solve.

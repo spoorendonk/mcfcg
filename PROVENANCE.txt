@@ -489,8 +489,9 @@ swamped by the trajectory shift on the ones whose LP is (round (b)). Both halves
 of that are measured here.
 
 The four CSVs are archived; the 684 raw logs behind them are NOT. They were
-tracked until v0.1.0 and are now gitignored like every other per-run log, so this
-artifact carries consolidated results and documentation only. They are kept on
+untracked before v0.1.0, so no release carries them, and are gitignored like
+every other per-run log: this artifact carries consolidated results and
+documentation only. They are kept on
 disk in the authors' checkout, where
 `scripts/analyze_bounded_pricing_ablation.py` still re-derives both rounds'
 CSVs byte-identically, and they remain retrievable from git history before the

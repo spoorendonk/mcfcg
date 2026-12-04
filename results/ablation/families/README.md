@@ -261,11 +261,12 @@ python3 scripts/analyze_bounded_pricing_ablation.py
 |---|---|
 | `runs.csv` | one row per run log (444): timings, iterations, columns, bound fire counts, `per_price_us` |
 | `summary.csv` | one row per cell (74): the arms paired and reduced to medians, with deltas, `traj_moved` / `traj_stable`, both baseline spread columns, and the cost model's `pred_wall_pct` |
-| `logs/<sweep>/logs_<executor>_<off\|on>_<rep>/` | the 444 raw run logs both CSVs are derived from |
+| `logs/<sweep>/logs_<executor>_<off\|on>_<rep>/` | the 444 raw run logs both CSVs were derived from (not in the repository) |
 
-The logs are **tracked**, unlike everything else a benchmark writes. This round
-settles a design question rather than feeding a results table, so the logs are
-the primary artifact and the CSVs are derived from them.
+The logs are **not in the repository**: they are gitignored like every other
+per-run log and stay on disk in the checkout that ran the round
+(`../README.md` says how to get them from git history). `runs.csv`, one row
+per log, is the committed record.
 
 Sanitisation is exactly one substitution: the absolute repo prefix, wherever it
 appears — the `# cmd:` header, the embedded result-CSV `instance` field, and
@@ -277,5 +278,7 @@ sed "s|$PWD/||g" bench_runs/.../run.log > results/ablation/families/logs/.../run
 ```
 
 `CommittedAblationTest` (`test/python/analyze_bounded_pricing_ablation_test.py`)
-pins the chain: 444 logs, 74 cells, 3 reps per arm on every cell, off arms that
-never fired the bound, and both CSVs field-for-field against what the logs say.
+pins the chain where the logs are on disk: 444 logs, 74 cells, 3 reps per arm
+on every cell, off arms that never fired the bound, and both CSVs
+field-for-field against what the logs say. On a clone it skips, and
+`SummaryFromRunsTest` rebuilds `summary.csv` from `runs.csv` byte for byte.

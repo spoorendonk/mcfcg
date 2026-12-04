@@ -161,6 +161,36 @@ $$
 \text{tree: } f > \frac{\pi_s + \tau - \sum_{k\ \text{settled}} d_k\, \mathrm{dist}(t_k)}{\sum_{k\ \text{unsettled}} d_k} .
 $$
 
+It replaces Pricing's search from $s$:
+
+```{pcode}
+\begin{algorithm}
+\caption{Bounded search}
+\begin{algorithmic}
+\Function{BoundedSearch}{$s, \pi, \mu$}
+  \State $\beta \gets$ the right-hand side above, every sink of $K_s$ unsettled
+  \While{a sink of $K_s$ is unsettled and the frontier is not empty}
+    \State $f \gets$ the least key on the frontier
+    \If{$f > \beta$}
+      \State stop: the bound fired
+    \EndIf
+    \State settle the vertex with key $f$
+    \If{it is a sink of $K_s$}
+      \State $\beta \gets$ the right-hand side over the sinks still unsettled
+    \EndIf
+  \EndWhile
+  \If{the bound fired}
+    \State $L(\mu)$ counts $d_k f$ for each unsettled $k$, in place of $d_k\, \mathrm{dist}(t_k)$
+    \State tree: emit no column for $s$
+  \Else
+    \State tree: emit the tree of the paths if its $\bar c < \tau$
+  \EndIf
+  \State path: emit the path to $t_k$ of every settled $k$ with $\bar c < \tau$
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+```
+
 - Exact: the same columns, bit for bit; only the search is shorter.
 - Pays where pricing dominates and the LP does not: on intermodal, pricing is <!-- bp-share:start -->78–85<!-- bp-share:end -->%
   of the summed run time under COPT and MOSEK, and the bound saves <!-- bp-saving-copt:start -->4–6<!-- bp-saving-copt:end -->%

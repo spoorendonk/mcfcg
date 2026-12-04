@@ -50,6 +50,18 @@ class VersionSyncTest(unittest.TestCase):
                                  f"{path}'s {what} is {found[0]}, but CMakeLists.txt's "
                                  f"project(VERSION) is {version}")
 
+    def test_cpp_page_names_no_other_tag(self):
+        """docs/cpp.md describes main but pins the release tag, so it says, as
+        release facts, what that tag lacks ("v0.1.0 ... lacks ..."). Those notes
+        are about the pinned tag only: the bump that moves GIT_TAG must remove
+        or rewrite them, and this fails on any it left naming an older tag."""
+        version = project_version()
+        with open(os.path.join(REPO, "docs", "cpp.md")) as f:
+            tags = set(re.findall(r"\bv(\d+\.\d+\.\d+)\b", f.read()))
+        self.assertEqual(tags - {version}, set(),
+                         f"docs/cpp.md names a tag other than v{version}: rewrite "
+                         "or drop its notes on what the pinned tag lacks")
+
 
 if __name__ == "__main__":
     unittest.main()
