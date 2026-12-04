@@ -106,7 +106,7 @@ from benchmark_solvers import REPO, parse_csv_row, parse_iteration_table  # noqa
 #
 # These paths are the committed record. An argument-less invocation re-derives
 # every round's runs.csv and summary.csv from them and must be byte-identical to
-# what is tracked -- the CommittedAblationTest subclasses pin exactly that. The
+# what is tracked -- the CommittedRoundMixin subclasses pin exactly that. The
 # logs are not committed, so on a clone those skip; SummaryFromRunsTest then
 # holds each summary to its runs.csv through load_runs().
 ROUNDS = {
