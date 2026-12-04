@@ -235,7 +235,7 @@ A session's goal is often a list of issues (`wcp goal`). Work through them in th
 1. **Issue check.** Read the issue and what it links. If it is clear and implementable, say so in one line and go on; this should be fast. If not, write a plan as a comment on the issue (plans go on issues, never in git) and work from it. If a later issue's plan changes an earlier one, re-plan then.
 2. **Implement.**
 3. **Gate and commit.** Run the project's gate (`## Build & Test`) and commit: a review reads commits, never uncommitted changes (`## Self-Review`).
-4. **Review by one cold reviewer**: a fresh teammate or subagent running `/code-review` on the commits not yet pushed, never several reviewers in parallel. On findings, fix, gate, commit, and review again with a fresh reviewer. **At most two rounds**; the fix after the second is confirmed, not reviewed again (`## Self-Review`). Anything real left after that, or found out of scope, becomes its own issue. The bar for filing is a concrete failure scenario or a missing acceptance criterion; nits are fixed within the round or dropped.
+4. **Review by one cold reviewer**: one fresh agent (Opus 5.5, or read-only Codex `gpt-6.2-sol`) reviews the commits not yet pushed directly, never several reviewers in parallel. Its prompt gives the commit range, the requirement (the issue) and the rules it checks against, and tells it not to invoke the `code-review` skill and to start no other agent: from a subagent the skill forks a reviewer that has none of those rules. On findings, fix, gate, commit, and review again with a fresh reviewer. **At most two rounds**; the fix after the second is confirmed, not reviewed again (`## Self-Review`). Anything real left after that, or found out of scope, becomes its own issue. The bar for filing is a concrete failure scenario or a missing acceptance criterion; nits are fixed within the round or dropped.
 5. **Record, push, close.** Record the review on a clean tree, push it with the commit (`## Self-Review`), and close the issue.
 
 Without agent teams, implement in the session itself and review with a fresh subagent; the caps and the bar are the same.
@@ -244,9 +244,10 @@ Without agent teams, implement in the session itself and review with a fresh sub
 
 ## Self-Review
 
-**Code you produced gets reviewed before it lands on main.** Run `/code-review`
-on your own changes and act on what it finds; the review is not a formality you
-report having done. The pre-push hook is the backstop, not the review.
+**Code you produced gets reviewed before it lands on main.** One fresh agent
+reviews your commits directly (`## Working Through Issues`, step 4; not through
+the `code-review` skill) and you act on what it finds; the review is not a
+formality you report having done. The pre-push hook is the backstop, not the review.
 
 **Then record the review, and push it with the commit**, or `pre-push` will
 refuse the push:
