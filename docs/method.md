@@ -161,7 +161,7 @@ $$
 \text{tree: } f > \frac{\pi_s + \tau - \sum_{k\ \text{settled}} d_k\, \mathrm{dist}(t_k)}{\sum_{k\ \text{unsettled}} d_k} .
 $$
 
-It replaces Pricing's search from $s$:
+It replaces Sweep's search from $s$ and its two emit lines:
 
 ```{pcode}
 \begin{algorithm}
@@ -180,7 +180,7 @@ It replaces Pricing's search from $s$:
     \EndIf
   \EndWhile
   \If{the bound fired}
-    \State $L(\mu)$ counts $d_k f$ for each unsettled $k$, in place of $d_k\, \mathrm{dist}(t_k)$
+    \State $L(\mu)$ counts $d_k f$ for each unsettled $k$, in place of $d_k\, \mathrm{sp}_k(c - \mu)$
     \State tree: emit no column for $s$
   \Else
     \State tree: emit the tree of the paths if its $\bar c < \tau$

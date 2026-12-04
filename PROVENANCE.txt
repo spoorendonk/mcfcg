@@ -488,9 +488,9 @@ bound is worth −2 to −6% on the backends whose LP is not the bottleneck, and
 swamped by the trajectory shift on the ones whose LP is (round (b)). Both halves
 of that are measured here.
 
-The four CSVs are archived; the 684 raw logs behind them are NOT. They were
-untracked before v0.1.0, so no release carries them, and are gitignored like
-every other per-run log: this artifact carries consolidated results and
+The four CSVs are archived; the 684 raw logs behind them are NOT. The v0.1.0
+commit itself (db4326e) removed them, so no release carries them, and they are
+gitignored like every other per-run log: this artifact carries consolidated results and
 documentation only. They are kept on
 disk in the authors' checkout, where
 `scripts/analyze_bounded_pricing_ablation.py` still re-derives both rounds'

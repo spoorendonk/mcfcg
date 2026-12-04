@@ -214,4 +214,4 @@ property of the measurement, not a mistake in it.
 | `README.md` | this file: what round (b) measured and which of its numbers are quotable |
 | `runs.csv` | one row per run log (240): timings, iterations, columns, bound fire counts |
 | `summary.csv` | one row per cell (100): off and on arms paired and reduced to medians, with deltas |
-| `logs/intermodal_path_tree/logs_<solver>_<off\|on>_<rep>/` | the raw run logs both CSVs derive from |
+| `logs/intermodal_path_tree/logs_<solver>_<off\|on>_<rep>/` | the raw run logs both CSVs were derived from (not in the repository) |

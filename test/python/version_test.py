@@ -28,6 +28,15 @@ NAMED = [
 ]
 
 
+# The text around each FetchContent snippet: (file, the heading its section
+# starts at, or None for the whole file). dev/README.md's other sections name
+# the v0.1.0 results and cuOpt releases on purpose.
+SNIPPET_TEXT = [
+    ("docs/cpp.md", None),
+    ("dev/README.md", "### Use as a subproject"),
+]
+
+
 def project_version():
     """CMakeLists.txt's project(mcfcg VERSION x.y.z ...)."""
     with open(os.path.join(REPO, "CMakeLists.txt")) as f:
@@ -50,17 +59,30 @@ class VersionSyncTest(unittest.TestCase):
                                  f"{path}'s {what} is {found[0]}, but CMakeLists.txt's "
                                  f"project(VERSION) is {version}")
 
-    def test_cpp_page_names_no_other_tag(self):
-        """docs/cpp.md describes main but pins the release tag, so it says, as
-        release facts, what that tag lacks ("v0.1.0 ... lacks ..."). Those notes
-        are about the pinned tag only: the bump that moves GIT_TAG must remove
-        or rewrite them, and this fails on any it left naming an older tag."""
+    def test_fetchcontent_notes_name_no_other_tag(self):
+        """The FetchContent snippets describe main but pin the release tag, so
+        the text around them says, as release facts, what that tag lacks
+        ("v0.1.0 ... lacks ..."). Those notes are about the pinned tag only: the
+        bump that moves GIT_TAG must remove or rewrite them, and this fails on
+        any it left naming an older tag. It sees tag names, not truth: a bump
+        that renames the tag in a note without rereading it passes. Another
+        project's version in this text is written without the `v`."""
         version = project_version()
-        with open(os.path.join(REPO, "docs", "cpp.md")) as f:
-            tags = set(re.findall(r"\bv(\d+\.\d+\.\d+)\b", f.read()))
-        self.assertEqual(tags - {version}, set(),
-                         f"docs/cpp.md names a tag other than v{version}: rewrite "
-                         "or drop its notes on what the pinned tag lacks")
+        for path, section in SNIPPET_TEXT:
+            with self.subTest(file=path):
+                with open(os.path.join(REPO, path)) as f:
+                    text = f.read()
+                if section:
+                    # A heading is `#`s and a space; a `#include` in the
+                    # section's code block is not one.
+                    start = text.index(section) + len(section)
+                    end = re.search(r"^#{1,6} ", text[start:], re.MULTILINE)
+                    text = text[start:start + end.start() if end else len(text)]
+                tags = set(re.findall(r"\bv(\d+\.\d+\.\d+)\b", text))
+                self.assertEqual(tags - {version}, set(),
+                                 f"{path} names a tag other than v{version} beside its "
+                                 "FetchContent snippet: rewrite or drop its notes on "
+                                 "what the pinned tag lacks")
 
 
 if __name__ == "__main__":

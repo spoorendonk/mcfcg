@@ -261,19 +261,20 @@ Each round owns its artifacts; nothing sits at this level but this file.
 | `families/README.md` | round (a): scope, sweep commands, what it measured, what is quotable |
 | `families/runs.csv` | one row per run log: timings, iterations, columns, bound fire counts, `per_price_us` |
 | `families/summary.csv` | one row per cell, off and on arms paired and reduced to medians, with deltas |
-| `families/logs/<sweep>/logs_<executor>_<off\|on>_<rep>/` | the raw run logs both CSVs are derived from |
+| `families/logs/<sweep>/logs_<executor>_<off\|on>_<rep>/` | the raw run logs both CSVs were derived from (not in the repository) |
 | `backends/README.md` | round (b): the five-backend result, and why HiGHS's wall-clock total is not a stable quantity |
 | `backends/runs.csv` | as above, for round (b): 240 runs |
 | `backends/summary.csv` | as above, for round (b): 100 cells, wall clock decomposed into `t_pr`/`t_lp` |
-| `backends/logs/intermodal_path_tree/logs_<solver>_<off\|on>_<rep>/` | round (b)'s raw run logs |
+| `backends/logs/intermodal_path_tree/logs_<solver>_<off\|on>_<rep>/` | round (b)'s raw run logs (not in the repository) |
 
 Derive every round's CSVs from its logs — this re-parses and never
 re-solves. Add `--round families|backends` to do just one:
 
     python3 scripts/analyze_bounded_pricing_ablation.py
 
-**These logs are not in the repository.** They were untracked before v0.1.0, so
-no release carries them, and are gitignored like every other per-run log: the published artifact carries
+**These logs are not in the repository.** The v0.1.0 commit itself (db4326e)
+removed them, so no release carries them, and they are gitignored like every
+other per-run log: the published artifact carries
 consolidated CSVs and documentation, not raw runs. They are kept on disk in a
 working checkout so the analyzer above still re-derives both rounds' CSVs
 locally, byte-identically, with no re-solve.
@@ -290,8 +291,8 @@ in the sense that matters: the ablation's claims are wall-clock deltas, and
 re-running produces different ones (see "Two things not to redo"). For anyone who
 needs the raw runs, they remain in git history:
 
-    git log --diff-filter=D -- 'results/ablation/*/logs' | head
-    git checkout <commit-before-removal> -- results/ablation
+    git log --oneline --diff-filter=D -- 'results/ablation/*/logs/*'
+    git restore --source=db4326e~1 --worktree -- results/ablation/families/logs results/ablation/backends/logs
 
 Sanitisation is exactly one substitution: the absolute repo prefix, wherever it
 appears — the `# cmd:` header, the instance field of the embedded result-CSV row,
