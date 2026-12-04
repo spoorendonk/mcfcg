@@ -34,32 +34,59 @@ $\delta = 10^{-4}$, the relative gap tolerance.
 
 ## Formulations
 
-**Arc flow.** $x^k_a \ge 0$ per commodity and arc:
+**Arc flow.**
 
 $$
-\min \sum_{k,a} c_a x^k_a \quad\text{s.t.}\quad
-\sum_{a\in\delta^+(v)} x^k_a - \sum_{a\in\delta^-(v)} x^k_a = d_k[v{=}o_k] - d_k[v{=}t_k]\ \ \forall k, v,
-\qquad \sum_k x^k_a \le u_a\ \ \forall a .
+\begin{aligned}
+\min\quad & \sum_{k \in K} \sum_{a \in A} c_a x^k_a \\
+\text{s.t.}\quad & \sum_{a\in\delta^+(v)} x^k_a - \sum_{a\in\delta^-(v)} x^k_a = d_k[v{=}o_k] - d_k[v{=}t_k] && \forall k \in K,\ v \in V \\
+& \sum_{k \in K} x^k_a \le u_a && \forall a \in A \\
+& x^k_a \ge 0 && \forall k \in K,\ a \in A
+\end{aligned}
 $$
 
-**Path.** $\lambda^k_p \ge 0$ per commodity and $o_k$–$t_k$ path, cost
-$c_p = \sum_{a\in p} c_a$:
+$x^k_a$ is the flow of commodity $k$ on arc $a$. The first rows conserve each
+commodity's flow, the second cap each arc's total.
+
+**Path.**
 
 $$
-\min \sum_{k,p} c_p \lambda^k_p \quad\text{s.t.}\quad
-\sum_{p} \lambda^k_p \ge d_k\ \ \forall k\ [\pi_k \ge 0],
-\qquad \sum_{k,p} [a\in p]\, \lambda^k_p \le u_a\ \ \forall a\ [\mu_a],
-\qquad \bar c^k_p = \sum_{a\in p}(c_a-\mu_a) - \pi_k .
+\begin{aligned}
+\min\quad & \sum_{k \in K} \sum_{p \in P_k} c_p \lambda^k_p \\
+\text{s.t.}\quad & \sum_{p \in P_k} \lambda^k_p \ge d_k && \forall k \in K \quad [\pi_k \ge 0] \\
+& \sum_{k \in K} \sum_{p \in P_k} [a \in p]\, \lambda^k_p \le u_a && \forall a \in A \quad [\mu_a] \\
+& \lambda^k_p \ge 0 && \forall k \in K,\ p \in P_k
+\end{aligned}
 $$
 
-**Tree.** $\xi_t \ge 0$ per source $s$ and tree $t \in T_s$ reaching every sink
-of $K_s$, arc flow $f^t_a = \sum_{k\in K_s} d_k [a \in \text{the } s\text{–}t_k \text{ path of } t]$:
+$P_k$ is the set of $o_k$–$t_k$ paths, $\lambda^k_p$ the flow of commodity $k$
+on path $p$, and $c_p = \sum_{a\in p} c_a$ its cost. The demand rows carry the
+duals $\pi_k$, the capacity rows $\mu_a$, and a path's reduced cost is
 
 $$
-\min \sum_{s,t} c_t \xi_t \quad\text{s.t.}\quad
-\sum_{t\in T_s} \xi_t = 1\ \ \forall s\ [\pi_s],
-\qquad \sum_{s,t} f^t_a \xi_t \le u_a\ \ \forall a\ [\mu_a],
-\qquad \bar c_t = \sum_a f^t_a (c_a-\mu_a) - \pi_s .
+\bar c^k_p = \sum_{a\in p}(c_a-\mu_a) - \pi_k .
+$$
+
+**Tree.**
+
+$$
+\begin{aligned}
+\min\quad & \sum_{s \in S} \sum_{t \in T_s} c_t \xi_t \\
+\text{s.t.}\quad & \sum_{t \in T_s} \xi_t = 1 && \forall s \in S \quad [\pi_s] \\
+& \sum_{s \in S} \sum_{t \in T_s} f^t_a \xi_t \le u_a && \forall a \in A \quad [\mu_a] \\
+& \xi_t \ge 0 && \forall s \in S,\ t \in T_s
+\end{aligned}
+$$
+
+$S$ is the set of sources, $T_s$ the set of trees rooted at $s$ that reach
+every sink of $K_s$, and $\xi_t$ the weight of tree $t$. The tree sends each
+$d_k$ along its $s$–$t_k$ path, so its arc flow is
+$f^t_a = \sum_{k\in K_s} d_k [a \in \text{the } s\text{–}t_k \text{ path of } t]$
+and its cost $c_t = \sum_a c_a f^t_a$. The convexity rows carry the duals
+$\pi_s$, the capacity rows $\mu_a$, and a tree's reduced cost is
+
+$$
+\bar c_t = \sum_a f^t_a (c_a-\mu_a) - \pi_s .
 $$
 
 Path has a row per commodity, tree a row per source: with many commodities per
