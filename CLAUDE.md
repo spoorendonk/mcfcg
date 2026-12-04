@@ -286,10 +286,9 @@ addressed. It looks for nothing new. What it does not confirm is taken out of
 the fix, which makes a new commit: the same reviewer confirms that one before
 its receipt is recorded, and what was taken out becomes its own issue.
 
-**Record it only when the tree is clean.** With nothing new committed, a review
-falls back to reading uncommitted changes — so a record written then names a
-commit that does not contain what was read, and the push it clears is of work
-nobody reviewed. Commit first, then review, then record. Untracked scratch files
+**Record it only when the tree is clean.** A receipt names a commit, and the
+review read commits; a change still uncommitted when the receipt is written is
+in neither, so the push that later carries it is of work nobody reviewed. Commit first, then review, then record. Untracked scratch files
 do not matter; staged and unstaged changes to tracked files do.
 
 ## Working Rules
