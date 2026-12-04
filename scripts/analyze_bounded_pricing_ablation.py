@@ -69,7 +69,7 @@ the CG gap tolerance. (The bit-for-bit column identity claim is a stronger
 statement and is pinned in C++, by FeatureTests.BoundedPricingShadow*.)
 
 Usage:
-  # regenerate every committed round's CSVs from its own tracked sweeps
+  # regenerate every committed round's CSVs from its sweeps' logs on disk
   python3 scripts/analyze_bounded_pricing_ablation.py
 
   # just one round
@@ -104,10 +104,11 @@ from benchmark_solvers import REPO, parse_csv_row, parse_iteration_table  # noqa
 # Within a round, sweep order is presentation order: nothing supersedes anything
 # here, unlike consolidate_cg_logs.py's --logdir list.
 #
-# These paths are the committed record. An argument-less invocation re-derives
-# every round's runs.csv and summary.csv from them and must be byte-identical to
-# what is tracked -- the CommittedRoundMixin subclasses pin exactly that. The
-# logs are not committed, so on a clone those skip; SummaryFromRunsTest then
+# The sweep paths are where the logs sit in the checkout that ran the rounds;
+# they are not committed. An argument-less invocation re-derives every round's
+# runs.csv and summary.csv from them and must be byte-identical to the
+# committed CSVs -- the CommittedRoundMixin subclasses pin exactly that. On a
+# clone those skip; SummaryFromRunsTest then
 # holds each summary to its runs.csv through load_runs().
 ROUNDS = {
     # Round (a), gh #43 -- one backend (copt-gpu) across four families, 3 reps

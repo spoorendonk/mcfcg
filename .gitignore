@@ -16,9 +16,9 @@ data/intermodal/raw/
 *.mps
 # Benchmark outputs (scripts/benchmark_solvers.py).
 # Per-run logs are never tracked, anywhere — only the consolidated CSVs under
-# results/ are. That includes the gh#41 bounded-pricing ablation logs, which
-# the v0.1.0 commit itself (db4326e) removed and are local-only: keep them on
-# disk so scripts/analyze_bounded_pricing_ablation.py can still re-derive
+# results/ are. That includes the gh#41 bounded-pricing ablation logs: the
+# v0.1.0 commit itself (db4326e) removed them, and they are local-only. Keep
+# them on disk so scripts/analyze_bounded_pricing_ablation.py can still re-derive
 # results/ablation/*/{runs,summary}.csv here, but they are not part of the
 # published artifact. results/ablation/README.md says how to recover them from
 # git history if a reviewer ever needs the raw runs.

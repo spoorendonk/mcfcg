@@ -2,7 +2,8 @@
 """The bounded-pricing ablation's failure modes are all sign errors and silent zeros.
 
 Fourth file in this tier (see test/python/log_headers_test.py for the template).
-This analyzer is the only consumer of the one tracked log set in the repo, and
+This analyzer is the only consumer of the ablation's run logs (on disk, not
+committed), and
 the numbers it derives are the sole evidence for shipping bounded pricing
 disabled. Every way it can be wrong is quiet:
 
@@ -151,7 +152,7 @@ class CollectTest(unittest.TestCase):
     Nothing downstream can tell that `logs_copt-cpu_on_rep1` actually held
     bounded-off runs; it would just pair an arm against itself and report a 0%
     effect. These run on a synthetic tree so the coverage survives in a checkout
-    without the tracked ablation logs.
+    without the ablation logs, which are not committed.
     """
 
     def setUp(self):
@@ -372,7 +373,7 @@ class ReportingTest(unittest.TestCase):
 
 
 class CommittedRoundMixin:
-    """The tracked CSVs must still be what the tracked logs say.
+    """The committed CSVs must still be what the logs on disk say.
 
     This is the provenance chain the manuscript cites: logs -> analyzer -> CSV.
     A parser change that silently alters a column would otherwise leave the

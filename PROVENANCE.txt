@@ -490,12 +490,11 @@ of that are measured here.
 
 The four CSVs are archived; the 684 raw logs behind them are NOT. The v0.1.0
 commit itself (db4326e) removed them, so no release carries them, and they are
-gitignored like every other per-run log: this artifact carries consolidated results and
-documentation only. They are kept on
-disk in the authors' checkout, where
-`scripts/analyze_bounded_pricing_ablation.py` still re-derives both rounds'
-CSVs byte-identically, and they remain retrievable from git history before the
-removal commit.
+gitignored like every other per-run log: this artifact carries consolidated
+results and documentation only. They are kept on disk in the authors' checkout,
+where `scripts/analyze_bounded_pricing_ablation.py` still re-derives both
+rounds' CSVs byte-identically, and they remain retrievable from git history
+before the removal commit.
 
 Read the CSVs accordingly. For the main tables, re-running IS the reproduction
 path and the logs are merely a breadcrumb. Here it is the reverse: the ablation's

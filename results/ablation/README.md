@@ -274,8 +274,8 @@ re-solves. Add `--round families|backends` to do just one:
 
 **These logs are not in the repository.** The v0.1.0 commit itself (db4326e)
 removed them, so no release carries them, and they are gitignored like every
-other per-run log: the published artifact carries
-consolidated CSVs and documentation, not raw runs. They are kept on disk in a
+other per-run log: the published artifact carries consolidated CSVs and
+documentation, not raw runs. They are kept on disk in a
 working checkout so the analyzer above still re-derives both rounds' CSVs
 locally, byte-identically, with no re-solve.
 

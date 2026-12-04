@@ -37,6 +37,19 @@ SNIPPET_TEXT = [
 ]
 
 
+def section_text(text, heading):
+    """The lines after `heading` up to the next Markdown heading. A `#` line
+    inside a fenced block (`#include`, a cmake or sh comment) is not one."""
+    lines = text[text.index(heading) + len(heading):].split("\n")
+    in_fence = False
+    for i, line in enumerate(lines):
+        if line.startswith("```"):
+            in_fence = not in_fence
+        elif not in_fence and re.match(r"#{1,6} ", line):
+            return "\n".join(lines[:i])
+    return "\n".join(lines)
+
+
 def project_version():
     """CMakeLists.txt's project(mcfcg VERSION x.y.z ...)."""
     with open(os.path.join(REPO, "CMakeLists.txt")) as f:
@@ -73,11 +86,7 @@ class VersionSyncTest(unittest.TestCase):
                 with open(os.path.join(REPO, path)) as f:
                     text = f.read()
                 if section:
-                    # A heading is `#`s and a space; a `#include` in the
-                    # section's code block is not one.
-                    start = text.index(section) + len(section)
-                    end = re.search(r"^#{1,6} ", text[start:], re.MULTILINE)
-                    text = text[start:start + end.start() if end else len(text)]
+                    text = section_text(text, section)
                 tags = set(re.findall(r"\bv(\d+\.\d+\.\d+)\b", text))
                 self.assertEqual(tags - {version}, set(),
                                  f"{path} names a tag other than v{version} beside its "

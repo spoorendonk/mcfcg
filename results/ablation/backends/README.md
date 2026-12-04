@@ -141,7 +141,7 @@ does not test that — it is pinned in C++ by
 dual vector with a second bounded-on pricer and compare every emitted column field
 by field. What this round checks is weaker and independent: both arms reach the
 same LP optimum on every cell (`d_obj_rel < 1e-3`, asserted by
-`CommittedBackendsAblationTest`).
+`CommittedBackendsAblationTest` where the logs are on disk; it skips on a clone).
 
 ## Reproducing
 
