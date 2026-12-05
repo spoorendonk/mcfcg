@@ -4,7 +4,6 @@ The C++23 library, in namespace `mcfcg`.
 
 - Read an `Instance` with `read_commalab` or `read_tntp`, then call `solve_tree_cg` or `solve_path_cg` with a `CGParams`.
 - Most `CGParams` fields are the CLI's [options](options.md), with the same defaults; the CLI also logs every iteration.
-- This page describes main. v0.1.0, the tag below, lacks `unreachable_commodities` and the input checks: it solves an instance with a disconnected commodity without an error, and the tree master leaves that commodity out.
 
 ## Using it from CMake
 
@@ -15,14 +14,10 @@ and link the target `mcfcg`, which brings the include root (`include/`) and HiGH
 cmake_minimum_required(VERSION 3.21)
 project(app LANGUAGES CXX)
 
-set(CMAKE_CXX_STANDARD 23)  # v0.1.0's target does not pass C++23 on
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(MCFCG_INSTALL_GIT_HOOKS OFF)  # else v0.1.0 sets core.hooksPath in the fetched copy
-
 include(FetchContent)
 FetchContent_Declare(mcfcg
     GIT_REPOSITORY https://github.com/spoorendonk/mcfcg.git
-    GIT_TAG        v0.1.0)
+    GIT_TAG        v0.1.1)
 FetchContent_MakeAvailable(mcfcg)
 
 add_executable(app main.cpp)
@@ -30,9 +25,10 @@ target_link_libraries(app PRIVATE mcfcg)
 ```
 
 - **Clone or submodule** in your source tree: `add_subdirectory(mcfcg)` replaces the `FetchContent` lines.
-- **First configure** fetches HiGHS (and, at v0.1.0, GoogleTest): it needs network access, zlib and a BLAS.
-- **Only the library** is built: the tools `mcfcg_cli` and `mcfcg_clean` are targets outside `all`, built by name, and the tests are not configured. v0.1.0 still fetches GoogleTest and builds its tests and tools.
-- **Release**: under a single-config generator with no `CMAKE_BUILD_TYPE`, the library and HiGHS compile with Release's flags and your own targets keep the empty type (v0.1.0 makes the whole project Release); `-DCMAKE_BUILD_TYPE=Release` optimizes everything.
+- **First configure** fetches HiGHS: it needs network access, zlib and a BLAS.
+- **Only the library** is built: the tools `mcfcg_cli` and `mcfcg_clean` are targets outside `all`, built by name, and the tests are not configured.
+- **C++23** comes with the target `mcfcg`, which requires it of whatever links it.
+- **Release**: under a single-config generator with no `CMAKE_BUILD_TYPE`, the library and HiGHS compile with Release's flags and your own targets keep the empty type; `-DCMAKE_BUILD_TYPE=Release` optimizes everything.
 - **`-march=native`** by default, tied to this CPU; `-DMCFCG_NATIVE_ARCH=OFF` builds portable code.
 - **Other LP backends**: `-DMCFCG_USE_COPT=ON`, `-DMCFCG_USE_MOSEK=ON` or `-DMCFCG_USE_CUOPT=ON`, each needing its SDK.
 

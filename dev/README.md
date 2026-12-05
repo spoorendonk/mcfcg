@@ -33,19 +33,16 @@ installs development tools only, and `scripts/` are plain Python scripts.
 
 The library is consumed as source, by `add_subdirectory` or FetchContent, as
 the CMake target `mcfcg`; there is no `install()` and no exported package. The
-target carries HiGHS with it; set C++23 yourself, as v0.1.0's target does not
-pass it on:
+target carries HiGHS and the C++23 requirement with it:
 
 ```cmake
 cmake_minimum_required(VERSION 3.21)
 project(app LANGUAGES C CXX)   # C is needed by HiGHS
 
-set(CMAKE_CXX_STANDARD 23)
 include(FetchContent)
-set(MCFCG_INSTALL_GIT_HOOKS OFF)
 FetchContent_Declare(mcfcg
     GIT_REPOSITORY https://github.com/spoorendonk/mcfcg.git
-    GIT_TAG v0.1.0)
+    GIT_TAG v0.1.1)
 FetchContent_MakeAvailable(mcfcg)
 
 add_executable(app main.cpp)
@@ -55,9 +52,7 @@ target_link_libraries(app PRIVATE mcfcg)
 As a subproject (`PROJECT_IS_TOP_LEVEL` false) it defines the library and the
 two tools, `mcfcg_cli` and `mcfcg_clean`, kept out of the consumer's `all` and
 built by name, and stops there: no tests, no GoogleTest, no `cpp_example`, no
-lint or docs gates, and no `core.hooksPath`. v0.1.0 predates that: it builds
-all of them in `all` and sets the fetched clone's hooks path, hence
-`MCFCG_INSTALL_GIT_HOOKS OFF` above.
+lint or docs gates, and no `core.hooksPath`.
 
 ```cpp
 #include <cstdio>
@@ -84,9 +79,7 @@ int main(int argc, char** argv) {
 }
 ```
 
-`solve_path_cg` takes the same arguments. As a subproject v0.1.0 also builds its
-own command-line tools and tests, so build your target by name
-(`cmake --build build --target app`) to skip them; main builds only the library.
+`solve_path_cg` takes the same arguments.
 
 ### macOS
 

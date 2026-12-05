@@ -121,7 +121,7 @@ Cite the paper and the release. GitHub's *Cite this repository* reads
   title     = {mcfcg: column generation for minimum-cost multicommodity flow},
   author    = {Spoorendonk, Simon and Petersen, Bj{\o}rn},
   year      = {2026},
-  version   = {0.1.0},
+  version   = {0.1.1},
   doi       = {10.5281/zenodo.22058613},
   url       = {https://doi.org/10.5281/zenodo.22058613}
 }

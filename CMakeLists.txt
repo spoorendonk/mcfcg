@@ -4,7 +4,7 @@ cmake_minimum_required(VERSION 3.21)  # find_program NO_CACHE (cmake/Lint.cmake)
 # BibTeX and the FetchContent tags in docs/cpp.md and dev/README.md to it. Bump
 # them together at a release, and drop or rewrite the notes beside those
 # snippets on what the old tag lacks: they are about that tag only.
-project(mcfcg VERSION 0.1.0 LANGUAGES C CXX)
+project(mcfcg VERSION 0.1.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
