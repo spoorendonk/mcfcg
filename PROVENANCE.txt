@@ -372,6 +372,7 @@ HiGHS — local patch, in BOTH experiments, required for correctness.
     02d5f2135 ("Do not discard hipo status if ipx refinement fails"), first
     released in v1.16.0, fixes the same failure. Every committed result above was
     produced on patched v1.15.1; build v0.1.0 to reproduce its timings.
+    Main moved on to stock v1.16.1 (2026-12-05, issue #79), githash ae2dc9ee98.
 
 cuOpt — delta-API fork, CG benchmark ONLY (the compact baseline uses stock 26.2.0).
     Repository https://github.com/spoorendonk/cuopt  (public)

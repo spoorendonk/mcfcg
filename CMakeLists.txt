@@ -69,7 +69,7 @@ endif()
 
 # HiGHS — always available as default fallback
 include(FetchContent)
-# Stock v1.16.0. Up to v1.15.1 we patched HiPO, which discarded a near-optimal
+# Stock v1.16.1. Up to v1.15.1 we patched HiPO, which discarded a near-optimal
 # solution as an "internal error" when its IPX refinement step failed on
 # ill-conditioned masters (gh #36); upstream 02d5f2135, first in v1.16.0, keeps
 # the HiPO status when IPX fails, so the patch is gone. RCValidation.WinnipegPath
@@ -77,7 +77,7 @@ include(FetchContent)
 FetchContent_Declare(
     highs
     GIT_REPOSITORY https://github.com/ERGO-Code/HiGHS.git
-    GIT_TAG v1.16.0
+    GIT_TAG v1.16.1
 )
 set(HIGHS_BUILD_CXX ON CACHE BOOL "" FORCE)
 set(HIPO ON CACHE BOOL "" FORCE)

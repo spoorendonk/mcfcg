@@ -163,7 +163,7 @@ built against. Two things it cannot tell you, both recorded in `PROVENANCE.txt`
 instead: whether cuOpt is the delta-API fork (`cuOptGetVersion` reports the
 upstream RAPIDS version), and, for logs from HiGHS 1.15.1 builds such as the
 v0.1.0 results, that the local HiPO patch was applied (`highsGithash()` reports
-the upstream tag either way; v1.16.0 builds are stock).
+the upstream tag either way; builds from v1.16.0 on are stock).
 
 ### Verifying a reproduction
 
