@@ -8,7 +8,7 @@ Companion paper
     S. Spoorendonk and B. Petersen,
     "Tree-based formulation for the multi-commodity flow problem",
     arXiv:2509.24656 — https://arxiv.org/abs/2509.24656
-    v3 (2026-08-25) is the version whose numbers this artifact produced.
+    v3 (2026-08-25) is the version whose numbers v0.1.0 produced.
 
 Code
     Repository   https://github.com/spoorendonk/mcfcg  (public, MIT)
@@ -366,14 +366,14 @@ HiGHS — local patch, in BOTH experiments, required for correctness.
     ("LP not optimal at iter 8"); every other test passes, so the blast radius is
     exactly the ill-conditioned path masters. `highsGithash()` reports the
     upstream tag's hash and cannot tell you whether the patch is applied — the
-    build applies it unconditionally, so any binary from this tag has it.
+    build applies it unconditionally, so any binary from v0.1.0 has it.
 
     After v0.1.0 (2026-11-12, issue #55): main moved to stock HiGHS v1.16.0,
     githash f3f113d230, and dropped the patch, because upstream commit
     02d5f2135 ("Do not discard hipo status if ipx refinement fails"), first
     released in v1.16.0, fixes the same failure. Every committed result above was
     produced on patched v1.15.1; build v0.1.0 to reproduce its timings.
-    Main moved on to stock v1.16.1 (2026-12-05, issue #79), githash ae2dc9ee98.
+    v0.1.1 (2026-12-05, issue #79) builds stock v1.16.1, githash ae2dc9ee98.
 
 cuOpt — delta-API fork, CG benchmark ONLY (the compact baseline uses stock 26.2.0).
     Repository https://github.com/spoorendonk/cuopt  (public)
