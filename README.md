@@ -127,6 +127,9 @@ Cite the paper and the release. GitHub's *Cite this repository* reads
 }
 ```
 
+The paper's numbers were made with v0.1.0, version DOI
+[10.5281/zenodo.22058614](https://doi.org/10.5281/zenodo.22058614).
+
 ## License
 
 MIT. See [LICENSE](https://github.com/spoorendonk/mcfcg/blob/main/LICENSE).

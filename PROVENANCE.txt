@@ -16,16 +16,17 @@ Code
     Commit       db4326e — `git rev-parse v0.1.0^{commit}`. Note the ^{commit}:
                  v0.1.0 is an annotated tag, so a bare `git rev-parse v0.1.0`
                  returns the tag object, not the commit.
-    Archive      https://doi.org/10.5281/zenodo.22058614   (this version)
+    Archive      https://doi.org/10.5281/zenodo.22058614   (v0.1.0, the paper's artifact)
                  https://doi.org/10.5281/zenodo.22058613   (all versions)
                  Zenodo record 22058614, deposited 2026-08-22 from the v0.1.0
                  GitHub release.
 
 ERRATA for the v0.1.0 archive
     The deposit at 10.5281/zenodo.22058614 carries two documentation errors,
-    corrected in the repository afterwards. No code, instance, or result table
-    is affected — only prose — and no v0.1.1 was cut, so read these two items
-    from the repository rather than from the archive.
+    corrected in the repository afterwards and in every release from v0.1.1
+    on. No code, instance, or result table is affected — only prose — so read
+    these two items from a later release or the repository rather than from
+    the v0.1.0 archive.
 
     1. The archived PROVENANCE.txt CONTRADICTS ITSELF about the benchmark
        configuration. Section 1 is right: intermodal is the only family run
