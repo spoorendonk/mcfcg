@@ -339,7 +339,7 @@ a gap in it.
 
 The 16 GiB GPU is the binding constraint behind one documented result: the cuOpt
 barrier cannot fit the path-formulation master of high-commodity instances (see
-CLAUDE.md). That is a property of this host, not of cuOpt. Wall-clock and
+dev/architecture.md). That is a property of this host, not of cuOpt. Wall-clock and
 peak-RSS figures will not reproduce numerically elsewhere; objectives will
 (section 6).
 

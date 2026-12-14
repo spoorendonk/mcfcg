@@ -80,7 +80,7 @@ enum class CGStrategy : uint8_t {
     // in the same iteration.
     PricerLight,
     // Pricer is expensive; throttle master iterations to as few pricing
-    // sweeps as possible.  Bundle (rationale in CLAUDE.md):
+    // sweeps as possible.  Bundle (rationale in dev/architecture.md):
     //  * cap columns per iter at num_entities
     //  * disable column aging (overrides CGParams::col_age_limit)
     //  * force the source pricing filter on

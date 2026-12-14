@@ -31,7 +31,7 @@ silently confounds the flag with that drift.
 ## The metric that matters
 
 `t_PR` alone is NOT a pricing measurement. The bound shifts the CG trajectory
-(see the CLAUDE.md bounded-pricing notes for the two channels), so an arm can price fewer
+(results/ablation/README.md, "Trajectory channels"), so an arm can price fewer
 sources and post a lower `t_PR` while every individual price cost the same. The
 first intermodal result reported this way was wrong for exactly that reason.
 
