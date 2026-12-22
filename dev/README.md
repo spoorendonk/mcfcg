@@ -2,8 +2,13 @@
 
 Building, testing and the instance data, for work on mcfcg itself; the user
 documentation is the [site](https://spoorendonk.dk/mcfcg/). The agent
-instructions and the gate are in [`CLAUDE.md`](../CLAUDE.md), and why the solver
-is built as it is in [`architecture.md`](architecture.md).
+instructions and the gate are in [`AGENTS.md`](../AGENTS.md). The other pages here:
+
+- [`architecture.md`](architecture.md): where things are in the solver, the
+  invariants that must hold, and why it is built as it is.
+- [`lint.md`](lint.md): formatting, and fixing or suppressing a clang-tidy finding.
+- [`docs-and-results.md`](docs-and-results.md): the documentation site, and how
+  benchmark numbers are committed and quoted.
 
 ## Build
 

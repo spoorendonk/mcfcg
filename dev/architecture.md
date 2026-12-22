@@ -1,9 +1,100 @@
 # Architecture notes
 
-Why the solver is built as it is, for work on mcfcg itself. The algorithm is on
-the [method page](../docs/method.md), the invariants that must hold are in
-[`CLAUDE.md`](../CLAUDE.md), and bounded pricing has its own argument in
-[`results/ablation/README.md`](../results/ablation/README.md).
+Where things are in the solver, the invariants that must hold, and why it is built
+as it is: read it before you change the solver (`include/mcfcg/`, `src/`). The
+algorithm is on the [method page](../docs/method.md), and bounded pricing has its
+own argument in [`results/ablation/README.md`](../results/ablation/README.md).
+
+## Where things are
+
+`solve_cg<Master, Pricer, GetDuals>` (`include/mcfcg/cg/cg_loop.h`) is the one CG
+loop; most of the code is templates in headers.
+
+| Where | What |
+|---|---|
+| `include/mcfcg/cg/master_base.h`, `master.h`, `tree_master.h` | restricted master, slacks, lazy capacity rows; path, tree |
+| `include/mcfcg/cg/pricer_base.h`, `pricer.h`, `tree_pricer.h` | pricing sweep; path, tree |
+| `include/mcfcg/cg/path_cg.h`, `tree_cg.h` | `CGParams`, the `CGStrategy` presets; `solve_path_cg`, `solve_tree_cg` |
+| `include/mcfcg/lp/lp_solver.h`, `src/lp/` | LP interface and the backends |
+| `include/mcfcg/graph/` | static digraph, `shortest_path_search` (`dijkstra.h`) |
+| `include/mcfcg/util/tolerances.h` | every tolerance and how they relate |
+| `src/io/`, `src/connectivity.cpp` | CommaLab and TNTP I/O; endpoint, demand and reachability checks |
+| `include/mcfcg/source/`, `src/source/` | the compact source LP (`--write-mps`) |
+
+## Invariants: breaking one gives wrong results
+
+- **Upper bound.** `best_ub` moves only in an iteration with no basic slack and no
+  new capacity row. With a slack basic (`#slk` > 0) the LP objective is a penalty,
+  not a bound. Both optimal exits report `best_ub`, never that iteration's `obj`.
+- **Lower bound.** `best_lb` moves only when `pricer.priced_all()`. It is the π-free
+  Lagrangian bound, valid for any μ ≤ 0 whatever the slacks do: add up `sp_k`
+  without subtracting π_k, and take `compute_capacity_dual_term(mu)` before
+  separation changes the rows.
+- **Slack ceiling.** A slack cheaper than the real columns of its row stays basic
+  forever, and the LP can sit below the true optimum. The ceiling depends on the
+  backend (`LPSolver::max_slack_cost()`: 1e7 HiGHS and cuOpt, 1e9 COPT and MOSEK).
+  The sign of one too low: `best_lb` above the LP objective while slacks are basic.
+  [Slacks](#slacks) has the reasons.
+- **Slack mode `EdgeRows`** has no slack at init, so it needs `CGParams::warm_start`.
+- **`bump_active_slacks` runs at the end of an iteration, before the purges:** it
+  reads primals, which HiGHS and COPT invalidate on a delete. Do not loop it to a
+  fixed point around `solve()`; that need not terminate.
+- **No duplicate columns.** One means a bug in pricing or in a reduced cost.
+- **Reduced costs** are recomputed in floating point on the path found; the search
+  runs on integers (scale 1e9), with negative arcs clamped to 0.
+- **Bad input is refused, not solved.** `require_valid_endpoints` and
+  `require_valid_demands` run before `init`, as the pricers index unchecked;
+  `require_connected` runs after the warm-start sweep, over only the sources it left
+  unsettled (a search per source costs as much as a solve). Without it the tree
+  master certifies optima with a commodity left out (#60). A pricer stand-in must
+  forward `unsettled_sources()`.
+- **Pricing cursor.** `clear_postponed()` clears the flags and keeps the partial
+  pricing cursor; `reset_postponed()` resets both, for the warm start and exhausted
+  pricing.
+- **Heap ties** in `dijkstra.h` (strict `<`, first least child, last item to the root
+  on a pop) decide which columns are found; `DijkstraTies.SettleOrderGolden` pins
+  them.
+- **LP interface:** `add_cols` and `add_rows` take `starts` of size n+1 with
+  `starts[n] == values.size()`.
+- **`write_commalab`** writes `-1` for an infinite capacity and keeps fractional
+  costs; never round them.
+
+## LP backends
+
+- Every backend runs barrier, presolve off, crossover off, `BARRIER_TOL`, and prints
+  an `[lp-config]` line. Keep them alike: the benchmark compares them.
+- **HiGHS must run HiPO.** Its extras are linked statically
+  (`BUILD_SHARED_EXTRAS_LIB OFF`). After a HiGHS bump, check that `--verbose-solver`
+  logs `Running HiPO` on every solve and that `RCValidation.WinnipegPath` passes,
+  starting from `rm -rf build`.
+- Keep the `[lp-fallback]` prefix (HiPO failed, simplex redid the LP, #63): the
+  benchmark scripts count it.
+- **cuOpt needs the `spoorendonk/cuopt` fork** (delta API). The path master of a
+  high-commodity instance does not fit a 16 GB GPU: use tree. On stock cuOpt a failed
+  barrier may be reported as optimal with a wrong objective (#33, fixed in the fork);
+  an objective far above the tree's means that.
+- The push gate builds HiGHS only, so an edited `src/lp/{copt,cuopt,mosek}_solver.cpp`
+  is linted only by hand: see [`lint.md`](lint.md).
+
+[HiGHS and HiPO](#highs-and-hipo) and [cuOpt on the GPU](#cuopt-on-the-gpu) have the
+background.
+
+## Bounded pricing (`--bounded-pricing`)
+
+Exact, off by default, on in the benchmark for intermodal only. Call it the *bound*,
+never a cutoff: that word means other things here, and the analyzer accepts one
+banner spelling. When measuring it:
+
+- Run both arms in one session on one build, never against an archived run or
+  `results/cg_benchmark.csv`.
+- Report `per_price_us` over cells with `traj_moved=0`; a raw wall-clock delta is
+  mostly a changed iteration count.
+- Give results per backend, and never a family total from a subset of it.
+
+## Adding a tunable
+
+Decide whether it is a raw `CGParams` field, part of an existing `CGStrategy` bundle,
+or a new strategy. `PricerHeavy` overrides some raw fields (`path_cg.h` says which).
 
 ## Path or tree
 
